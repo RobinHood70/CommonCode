@@ -33,6 +33,11 @@ public static partial class RegexLibrary
 	/// <returns>A copy of the original text with all newline characters or combinations converted to linefeed characters.</returns>
 	public static string NewLinesToLineFeed(string text) => EolNotLineFeedInternal().Replace(text, "\n");
 
+	/// <summary>Prunes groups of three or more linefeeds, turning them into two.</summary>
+	/// <param name="text">The text to prune.</param>
+	/// <returns>A copy of the original text with excess linefeeds removed.</returns>
+	public static string PruneExcessLineFeeds(string text) => MultipleLineFeedsInternal().Replace(text, "\n\n");
+
 	/// <summary>Prunes multiple space characters, turning them into a single space.</summary>
 	/// <param name="text">The text to prune.</param>
 	/// <returns>A copy of the original text with excess spaces removed.</returns>
@@ -48,6 +53,9 @@ public static partial class RegexLibrary
 
 	[GeneratedRegex(@"((?<!\r)\n\r?|(?<!\n)\r(?!\n))", RegexOptions.ExplicitCapture, Globals.DefaultGeneratedRegexTimeout)]
 	private static partial Regex EolNotCrlfInternal();
+
+	[GeneratedRegex(@"\n{3,}", RegexOptions.None, Globals.DefaultGeneratedRegexTimeout)]
+	private static partial Regex MultipleLineFeedsInternal();
 
 	[GeneratedRegex(" {2,}", RegexOptions.None, Globals.DefaultGeneratedRegexTimeout)]
 	private static partial Regex MultipleSpacesInternal();
