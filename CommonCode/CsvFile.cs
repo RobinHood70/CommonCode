@@ -536,7 +536,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 			{
 				if (this.DoubleUpDelimiters)
 				{
-					sb.Append(new string(this.FieldDelimiter.Value, 2));
+					sb.Append(this.FieldDelimiter.Value, 2);
 				}
 				else
 				{
@@ -545,7 +545,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 			}
 			else if (character == this.EscapeCharacter)
 			{
-				sb.Append(new string(this.EscapeCharacter.Value, 2));
+				sb.Append(this.EscapeCharacter.Value, 2);
 			}
 			else if (character == this.FieldSeparator)
 			{
