@@ -1,6 +1,7 @@
 ﻿namespace RobinHood70.CommonCode;
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
@@ -177,7 +178,7 @@ public static class Globals
 				}
 				catch (CultureNotFoundException)
 				{
-					var lastDash = languageCode!.LastIndexOf('-');
+					var lastDash = languageCode.LastIndexOf('-');
 					if (lastDash > -1)
 					{
 						languageCode = languageCode[..lastDash];
@@ -198,9 +199,27 @@ public static class Globals
 	public static string GetHash(byte[] buffer, HashType hashType)
 	{
 		ArgumentNullException.ThrowIfNull(buffer);
-		using var algorithm = GetHashAlgorithm(hashType);
-		var hash = algorithm.ComputeHash(buffer);
-		return GetHashString(hash);
+		return GetHash(buffer.AsSpan(), hashType);
+	}
+
+#pragma warning disable CA5350 // Do Not Use Weak Cryptographic Algorithms
+#pragma warning disable CA5351 // Do Not Use Broken Cryptographic Algorithms
+	/// <summary>Gets the requested type of hash for the byte data provided.</summary>
+	/// <param name="buffer">The data as a read-only span of bytes.</param>
+	/// <param name="hashType">The type of the hash.</param>
+	/// <returns>The hash, represented as a <see cref="string"/>.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="hashType"/> is neither Md5 nor Sha1.</exception>
+	public static string GetHash(ReadOnlySpan<byte> buffer, HashType hashType)
+	{
+		Span<byte> hashBuffer = stackalloc byte[20];
+		var bytesWritten = hashType switch
+		{
+			HashType.Md5 => MD5.HashData(buffer, hashBuffer),
+			HashType.Sha1 => SHA1.HashData(buffer, hashBuffer),
+			_ => throw new ArgumentOutOfRangeException(nameof(hashType)),
+		};
+
+		return Convert.ToHexStringLower(hashBuffer[..bytesWritten]);
 	}
 
 	/// <summary>Gets the requested type of hash for the byte data provided.</summary>
@@ -211,16 +230,52 @@ public static class Globals
 	public static string GetHash(Stream stream, HashType hashType)
 	{
 		ArgumentNullException.ThrowIfNull(stream);
-		using var algorithm = GetHashAlgorithm(hashType);
-		var hash = algorithm.ComputeHash(stream);
-		return GetHashString(hash);
+
+		// 20 bytes is large enough for both SHA1 (20 bytes) and MD5 (16 bytes)
+		Span<byte> hashBuffer = stackalloc byte[20];
+		var bytesWritten = hashType switch
+		{
+			HashType.Md5 => MD5.HashData(stream, hashBuffer),
+			HashType.Sha1 => SHA1.HashData(stream, hashBuffer),
+			_ => throw new ArgumentOutOfRangeException(nameof(hashType)),
+		};
+
+		return Convert.ToHexStringLower(hashBuffer[..bytesWritten]);
 	}
+#pragma warning restore CA5351 // Do Not Use Broken Cryptographic Algorithms
+#pragma warning restore CA5350 // Do Not Use Weak Cryptographic Algorithms
 
 	/// <summary>Gets the requested type of hash for the byte data provided.</summary>
 	/// <param name="data">The byte data.</param>
 	/// <param name="hashType">The type of the hash.</param>
 	/// <returns>The hash, represented as a <see cref="string"/>.</returns>
-	public static string GetHash(this string data, HashType hashType) => GetHash(Encoding.UTF8.GetBytes(data ?? string.Empty), hashType);
+	public static string GetHash(this ReadOnlySpan<char> data, HashType hashType)
+	{
+		if (hashType is not (HashType.Md5 or HashType.Sha1))
+		{
+			throw new ArgumentOutOfRangeException(nameof(hashType));
+		}
+
+		var maxByteCount = Encoding.UTF8.GetMaxByteCount(data.Length);
+
+		byte[]? rentedBuffer = null;
+		var buffer = maxByteCount <= 512
+			? stackalloc byte[512]
+			: (rentedBuffer = ArrayPool<byte>.Shared.Rent(maxByteCount));
+
+		try
+		{
+			var bytesWritten = Encoding.UTF8.GetBytes(data, buffer);
+			return GetHash(buffer[..bytesWritten], hashType);
+		}
+		finally
+		{
+			if (rentedBuffer is not null)
+			{
+				ArrayPool<byte>.Shared.Return(rentedBuffer);
+			}
+		}
+	}
 
 	/// <summary>Convenience method so that CurrentCulture and Invariant are all in the same class for both traditional and formattable strings, and are used the same way.</summary>
 	/// <param name="formattable">A formattable string.</param>
@@ -283,7 +338,6 @@ public static class Globals
 
 	#region Private Methods
 
-#pragma warning disable IDE0079 // Remove unnecessary suppression
 #pragma warning disable CA5350 // Do Not Use Weak Cryptographic Algorithms
 #pragma warning disable CA5351 // Do Not Use Broken Cryptographic Algorithms
 	private static HashAlgorithm GetHashAlgorithm(HashType hashType) => hashType switch
@@ -294,17 +348,5 @@ public static class Globals
 	};
 #pragma warning restore CA5351 // Do Not Use Broken Cryptographic Algorithms
 #pragma warning restore CA5350 // Do Not Use Weak Cryptographic Algorithms
-#pragma warning restore IDE0079 // Remove unnecessary suppression
-
-	private static string GetHashString(byte[] hash)
-	{
-		StringBuilder sb = new(40);
-		foreach (var b in hash)
-		{
-			sb.AppendFormat(CultureInfo.InvariantCulture, "{0:x2}", b);
-		}
-
-		return sb.ToString();
-	}
 	#endregion
 }
