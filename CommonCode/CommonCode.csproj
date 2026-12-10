@@ -16,8 +16,12 @@
 		<AnalysisMode>AllEnabledByDefault</AnalysisMode>
 		<CsWinRTAotOptimizerEnabled>false</CsWinRTAotOptimizerEnabled>
 		<GenerateDocumentationFile>True</GenerateDocumentationFile>
+		<IncludeSymbols>true</IncludeSymbols>
+		<VersionPrefix>1.0.0</VersionPrefix>
+		<VersionSuffix>local-$([System.DateTime]::Now.ToString("yyyyMMddHHmmss"))</VersionSuffix>
+		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+		<PackageOutputPath>D:\LocalNuGet</PackageOutputPath>
 	</PropertyGroup>
-
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
 	  <DocumentationFile>D:\Source\Repos\CommonCode\CommonCode\CommonCode.xml</DocumentationFile>
 	</PropertyGroup>
