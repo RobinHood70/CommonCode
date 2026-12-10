@@ -502,7 +502,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 
 					break;
 				case var _ when character == this.EscapeCharacter:
-					var newChar = reader.Read();
+					var newChar = (char)reader.Read();
 					outsideValue = newChar == -1;
 					field.Append(newChar == -1 ? character : newChar);
 					break;
