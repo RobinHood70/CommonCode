@@ -237,7 +237,7 @@ public static class Globals
 		{
 			HashType.Md5 => MD5.HashData(stream, hashBuffer),
 			HashType.Sha1 => SHA1.HashData(stream, hashBuffer),
-			_ => throw new ArgumentOutOfRangeException(nameof(hashType)),
+			_ => throw new ArgumentOutOfRangeException(nameof(hashType), hashType, null),
 		};
 
 		return Convert.ToHexStringLower(hashBuffer[..bytesWritten]);
