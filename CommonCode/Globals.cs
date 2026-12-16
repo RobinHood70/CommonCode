@@ -191,32 +191,83 @@ public static class Globals
 		return CultureInfo.CurrentCulture;
 	}
 
+	/// <summary>Hashes a file using a caller-supplied scratch buffer to avoid per-file allocations.</summary>
+	/// <param name="filePath">The full path to the file.</param>
+	/// <param name="scratchBuffer">The buffer to use.</param>
+	/// <param name="algorithm">The hash algorithm to use.</param>
+	/// <returns>The hash string.</returns>
+	/// <remarks>This method is adaptive, changing strategies when file size is larger than <paramref name="scratchBuffer"/>.</remarks>
+	/// <exception cref="ArgumentException">Thrown when the scratch buffer is empty.</exception>
+	public static string GetFileHash(string filePath, Span<byte> scratchBuffer, HashAlgorithmName algorithm)
+	{
+		ArgumentException.ThrowIfNullOrEmpty(filePath);
+		if (scratchBuffer.IsEmpty)
+		{
+			throw new ArgumentException("Scratch buffer cannot be empty.", nameof(scratchBuffer));
+		}
+
+		using var handle = File.OpenHandle(
+			filePath,
+			FileMode.Open,
+			FileAccess.Read,
+			FileShare.Read,
+			FileOptions.SequentialScan);
+
+		// Small files
+		var bytesRead = RandomAccess.Read(handle, scratchBuffer, fileOffset: 0);
+		if (bytesRead < scratchBuffer.Length)
+		{
+			return GetHash(scratchBuffer[..bytesRead], algorithm);
+		}
+
+		// Large files
+		using var hasher = IncrementalHash.CreateHash(algorithm);
+		hasher.AppendData(scratchBuffer[..bytesRead]);
+
+		long offset = bytesRead;
+		while ((bytesRead = RandomAccess.Read(handle, scratchBuffer, offset)) > 0)
+		{
+			hasher.AppendData(scratchBuffer[..bytesRead]);
+			offset += bytesRead;
+		}
+
+		Span<byte> hashBuffer = stackalloc byte[64];
+		var hashLength = hasher.GetHashAndReset(hashBuffer);
+		return Convert.ToHexStringLower(hashBuffer[..hashLength]);
+	}
+
 	/// <summary>Gets the requested type of hash for the byte data provided.</summary>
 	/// <param name="buffer">The byte data.</param>
-	/// <param name="hashType">The type of the hash.</param>
+	/// <param name="algorithm">The hash algorithm to use.</param>
 	/// <returns>The hash, represented as a <see cref="string"/>.</returns>
-	/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="hashType"/> is neither Md5 nor Sha1.</exception>
-	public static string GetHash(byte[] buffer, HashType hashType)
+	/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="algorithm"/> is neither Md5 nor Sha1.</exception>
+	public static string GetHash(byte[] buffer, HashAlgorithmName algorithm)
 	{
 		ArgumentNullException.ThrowIfNull(buffer);
-		return GetHash(buffer.AsSpan(), hashType);
+		return GetHash(buffer.AsSpan(), algorithm);
 	}
 
 #pragma warning disable CA5350 // Do Not Use Weak Cryptographic Algorithms
 #pragma warning disable CA5351 // Do Not Use Broken Cryptographic Algorithms
 	/// <summary>Gets the requested type of hash for the byte data provided.</summary>
 	/// <param name="buffer">The data as a read-only span of bytes.</param>
-	/// <param name="hashType">The type of the hash.</param>
+	/// <param name="algorithm">The hash algorithm to use. This must be one of the HashAlgorithmName predefines (e.g., HashAlgorithmName.SHA1), not a named value.</param>
 	/// <returns>The hash, represented as a <see cref="string"/>.</returns>
-	/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="hashType"/> is neither Md5 nor Sha1.</exception>
-	public static string GetHash(ReadOnlySpan<byte> buffer, HashType hashType)
+	public static string GetHash(ReadOnlySpan<byte> buffer, HashAlgorithmName algorithm)
 	{
-		Span<byte> hashBuffer = stackalloc byte[20];
-		var bytesWritten = hashType switch
+		// 64 bytes fits MD5 (16), SHA1 (20), SHA256/SHA3-256 (32), SHA384/SHA3-384 (48), and SHA512/SHA3-512 (64)
+		Span<byte> hashBuffer = stackalloc byte[64];
+		var bytesWritten = algorithm.Name switch
 		{
-			HashType.Md5 => MD5.HashData(buffer, hashBuffer),
-			HashType.Sha1 => SHA1.HashData(buffer, hashBuffer),
-			_ => throw new ArgumentOutOfRangeException(nameof(hashType)),
+			"MD5" => MD5.HashData(buffer, hashBuffer),
+			"SHA1" => SHA1.HashData(buffer, hashBuffer),
+			"SHA256" => SHA256.HashData(buffer, hashBuffer),
+			"SHA384" => SHA384.HashData(buffer, hashBuffer),
+			"SHA512" => SHA512.HashData(buffer, hashBuffer),
+			"SHA3-256" => SHA3_256.HashData(buffer, hashBuffer),
+			"SHA3-384" => SHA3_384.HashData(buffer, hashBuffer),
+			"SHA3-512" => SHA3_512.HashData(buffer, hashBuffer),
+			_ => throw new ArgumentOutOfRangeException(nameof(algorithm)),
 		};
 
 		return Convert.ToHexStringLower(hashBuffer[..bytesWritten]);
@@ -224,20 +275,26 @@ public static class Globals
 
 	/// <summary>Gets the requested type of hash for the byte data provided.</summary>
 	/// <param name="stream">The stream data.</param>
-	/// <param name="hashType">The type of the hash.</param>
+	/// <param name="algorithm">The hash algorithm to use.</param>
 	/// <returns>The hash, represented as a <see cref="string"/>.</returns>
-	/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="hashType"/> is neither Md5 nor Sha1.</exception>
-	public static string GetHash(Stream stream, HashType hashType)
+	/// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is <see langword="null"/>.</exception>
+	public static string GetHash(Stream stream, HashAlgorithmName algorithm)
 	{
 		ArgumentNullException.ThrowIfNull(stream);
 
-		// 20 bytes is large enough for both SHA1 (20 bytes) and MD5 (16 bytes)
-		Span<byte> hashBuffer = stackalloc byte[20];
-		var bytesWritten = hashType switch
+		// 64 bytes fits MD5 (16), SHA1 (20), SHA256/SHA3-256 (32), SHA384/SHA3-384 (48), and SHA512/SHA3-512 (64)
+		Span<byte> hashBuffer = stackalloc byte[64];
+		var bytesWritten = algorithm.Name switch
 		{
-			HashType.Md5 => MD5.HashData(stream, hashBuffer),
-			HashType.Sha1 => SHA1.HashData(stream, hashBuffer),
-			_ => throw new ArgumentOutOfRangeException(nameof(hashType), hashType, null),
+			"MD5" => MD5.HashData(stream, hashBuffer),
+			"SHA1" => SHA1.HashData(stream, hashBuffer),
+			"SHA256" => SHA256.HashData(stream, hashBuffer),
+			"SHA384" => SHA384.HashData(stream, hashBuffer),
+			"SHA512" => SHA512.HashData(stream, hashBuffer),
+			"SHA3-256" => SHA3_256.HashData(stream, hashBuffer),
+			"SHA3-384" => SHA3_384.HashData(stream, hashBuffer),
+			"SHA3-512" => SHA3_512.HashData(stream, hashBuffer),
+			_ => throw new ArgumentOutOfRangeException(nameof(algorithm)),
 		};
 
 		return Convert.ToHexStringLower(hashBuffer[..bytesWritten]);
@@ -247,13 +304,13 @@ public static class Globals
 
 	/// <summary>Gets the requested type of hash for the byte data provided.</summary>
 	/// <param name="data">The byte data.</param>
-	/// <param name="hashType">The type of the hash.</param>
+	/// <param name="algorithm">The hash algorithm to use.</param>
 	/// <returns>The hash, represented as a <see cref="string"/>.</returns>
-	public static string GetHash(this ReadOnlySpan<char> data, HashType hashType)
+	public static string GetHash(this ReadOnlySpan<char> data, HashAlgorithmName algorithm)
 	{
-		if (hashType is not (HashType.Md5 or HashType.Sha1))
+		if (string.IsNullOrEmpty(algorithm.Name))
 		{
-			throw new ArgumentOutOfRangeException(nameof(hashType));
+			throw new ArgumentOutOfRangeException(nameof(algorithm));
 		}
 
 		var maxByteCount = Encoding.UTF8.GetMaxByteCount(data.Length);
@@ -266,7 +323,7 @@ public static class Globals
 		try
 		{
 			var bytesWritten = Encoding.UTF8.GetBytes(data, buffer);
-			return GetHash(buffer[..bytesWritten], hashType);
+			return GetHash(buffer[..bytesWritten], algorithm);
 		}
 		finally
 		{
@@ -334,19 +391,5 @@ public static class Globals
 		}
 	}
 
-	#endregion
-
-	#region Private Methods
-
-#pragma warning disable CA5350 // Do Not Use Weak Cryptographic Algorithms
-#pragma warning disable CA5351 // Do Not Use Broken Cryptographic Algorithms
-	private static HashAlgorithm GetHashAlgorithm(HashType hashType) => hashType switch
-	{
-		HashType.Md5 => MD5.Create(),
-		HashType.Sha1 => SHA1.Create(),
-		_ => throw new ArgumentOutOfRangeException(nameof(hashType)),
-	};
-#pragma warning restore CA5351 // Do Not Use Broken Cryptographic Algorithms
-#pragma warning restore CA5350 // Do Not Use Weak Cryptographic Algorithms
 	#endregion
 }
