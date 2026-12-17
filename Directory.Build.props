@@ -1,0 +1,22 @@
+<Project>
+
+	<PropertyGroup>
+		<NeutralLanguage>en-CA</NeutralLanguage>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+
+		<SignAssembly>true</SignAssembly>
+		<AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)Common.pfx</AssemblyOriginatorKeyFile>
+
+		<AnalysisLevel>latest</AnalysisLevel>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Meziantou.Analyzer" Version="3.0.357" PrivateAssets="all" />
+		<PackageReference Include="StyleCop.Analyzers" Version="1.3.180" PrivateAssets="all" />
+	</ItemGroup>
+
+</Project>

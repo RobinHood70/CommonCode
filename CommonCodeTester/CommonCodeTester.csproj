@@ -5,25 +5,12 @@
 		<TargetFramework>net11.0-windows</TargetFramework>
 		<UseWPF>true</UseWPF>
 		<RootNamespace>RobinHood70.CommonCodeTester</RootNamespace>
-		<NeutralLanguage>en-CA</NeutralLanguage>
-		<Nullable>enable</Nullable>
-		<LangVersion>latest</LangVersion>
 		<Configurations>Debug;Release;Mixed</Configurations>
-
-		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
-
-		<SignAssembly>true</SignAssembly>
-		<AssemblyOriginatorKeyFile>..\Common.pfx</AssemblyOriginatorKeyFile>
-
-		<AnalysisLevel>latest</AnalysisLevel>
 		<RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.0.0" />
-		<PackageReference Include="Meziantou.Analyzer" Version="1.0.750" PrivateAssets="all" />
-		<PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.354" PrivateAssets="all" />
 	</ItemGroup>
 
 	<ItemGroup>
