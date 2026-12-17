@@ -7,6 +7,7 @@ using System.Globalization;
 using RobinHood70.CommonCode.Properties;
 
 /// <summary>Extension methods for a variety of types.</summary>
+[SuppressMessage("Naming", "CA1724:Type names should not match namespaces", Justification = "Widely used, conflict is usually not an issue.")]
 public static class Extensions
 {
 	#region Double Extensions
