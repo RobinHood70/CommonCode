@@ -25,4 +25,14 @@
 		</EmbeddedResource>
 	</ItemGroup>
 
+	<Target Name="CheckPackageVersionExists" BeforeTargets="GenerateNuspec" Condition="'$(Configuration)' == 'Release'">
+		<PropertyGroup>
+			<_BasePackagePath>$(PackageOutputPath)\$(PackageId).$(PackageVersion)</_BasePackagePath>
+		</PropertyGroup>
+		<Error Condition="Exists('$(_BasePackagePath).nupkg')"
+		       Text="Overwriting existing package: $(_BasePackagePath).nupkg. Did you forget to increment &lt;Version&gt;?" />
+		<Error Condition="Exists('$(_BasePackagePath).snupkg')"
+		       Text="Overwriting existing symbol package: $(_BasePackagePath).snupkg. Did you forget to increment &lt;Version&gt;?" />
+	</Target>
+
 </Project>
