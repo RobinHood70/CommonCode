@@ -18,14 +18,14 @@ public static class Extensions
 	/// <returns>The provided value rounded to a given number of significant digits.</returns>
 	public static double RoundSignificant(this double value, int digits)
 	{
-		if (value == 0)
+		if (value == 0 || !double.IsFinite(value))
 		{
-			return 0;
+			return value;
 		}
 
 		var logValue = Math.Floor(Math.Log10(Math.Abs(value)));
 		var exp = Math.Pow(10, logValue + 1);
-		return exp * Math.Round(value / exp, digits);
+		return exp * Math.Round(value / exp, digits, MidpointRounding.ToEven);
 	}
 	#endregion
 
