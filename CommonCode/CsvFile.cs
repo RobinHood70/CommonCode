@@ -251,29 +251,34 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 	public IEnumerable<CsvRow> ReadRows(TextReader reader)
 	{
 		ArgumentNullException.ThrowIfNull(reader);
-		for (var i = 0; i < this.SkipLines; i++)
-		{
-			reader.ReadLine();
-		}
+		return ReadRows();
 
-		this.Header = null;
-		this.Clear();
-		if (this.HasHeader)
+		IEnumerable<CsvRow> ReadRows()
 		{
-			var header = this.ReadFields(reader);
-			if (header is null)
+			for (var i = 0; i < this.SkipLines; i++)
 			{
-				yield break;
+				reader.ReadLine();
 			}
 
-			this.Header = header;
-		}
+			this.Header = null;
+			this.Clear();
+			if (this.HasHeader)
+			{
+				var header = this.ReadFields(reader);
+				if (header is null)
+				{
+					yield break;
+				}
 
-		var row = this.ReadRow(reader);
-		while (row is not null)
-		{
-			yield return row;
-			row = this.ReadRow(reader);
+				this.Header = header;
+			}
+
+			var row = this.ReadRow(reader);
+			while (row is not null)
+			{
+				yield return row;
+				row = this.ReadRow(reader);
+			}
 		}
 	}
 
@@ -468,7 +473,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 					{
 						if (character == '\r' && reader.Peek() == '\n')
 						{
-							reader.Read();
+							_ = reader.Read();
 						}
 
 						endOfField = true;
@@ -479,7 +484,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 				case var _ when character == this.FieldDelimiter:
 					if (!outsideValue && this.DoubleUpDelimiters && reader.Peek() == this.FieldDelimiter)
 					{
-						reader.Read();
+						_ = reader.Read();
 						field.Append('"');
 					}
 					else

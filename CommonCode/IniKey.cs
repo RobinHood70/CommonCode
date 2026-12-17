@@ -18,7 +18,7 @@ public class IniKey
 
 	/// <summary>Initializes a new instance of the <see cref="IniKey"/> class.</summary>
 	/// <param name="line">The full line of text representing the key.</param>
-	/// <param name="allowComments">If set to <c>true</c>, allows trailing comments. Otherwise, the value is assumed to be everything after the equals sign.</param>
+	/// <param name="allowComments">If set to <see langword="true"/>, allows trailing comments. Otherwise, the value is assumed to be everything after the equals sign.</param>
 	/// <exception cref="ArgumentException">Invalid INI line. There is more than one equals sign on the line, or there are no equals signs, and <paramref name="allowComments"/> is false.</exception>
 	public IniKey(string line, bool allowComments)
 	{

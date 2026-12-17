@@ -178,7 +178,7 @@ public static class Globals
 				}
 				catch (CultureNotFoundException)
 				{
-					var lastDash = languageCode.LastIndexOf('-');
+					var lastDash = languageCode.LastIndexOf('-', StringComparison.Ordinal);
 					if (lastDash > -1)
 					{
 						languageCode = languageCode[..lastDash];

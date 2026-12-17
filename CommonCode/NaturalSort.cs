@@ -28,6 +28,11 @@ public sealed partial class NaturalSort : IComparer<string>, IComparer
 	public static NaturalSort Instance { get; } = new NaturalSort();
 	#endregion
 
+	#region Private Static Properties
+	[GeneratedRegex(@"(\d+([\.,]\d+)?)", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+	private static partial Regex NumberRegex { get; }
+	#endregion
+
 	#region Public Static Methods
 
 	/// <summary>Compares two strings and returns a value indicating whether one is less than, equal to, or greater than the other.</summary>
@@ -55,8 +60,8 @@ public sealed partial class NaturalSort : IComparer<string>, IComparer
 			return 1;
 		}
 
-		var splitX = NumberRegex().Split(x);
-		var splitY = NumberRegex().Split(y);
+		var splitX = NumberRegex.Split(x);
+		var splitY = NumberRegex.Split(y);
 		var len = Math.Min(splitX.Length, splitY.Length);
 		for (var i = 0; i < len; i++)
 		{
@@ -96,10 +101,5 @@ public sealed partial class NaturalSort : IComparer<string>, IComparer
 	/// Zero: <paramref name="x" /> equals <paramref name="y" />.
 	/// Greater than zero: <paramref name="x" /> is greater than <paramref name="y" />.</returns>
 	public int Compare(object? x, object? y) => Compare(x as string, y as string, CultureInfo.CurrentCulture, CompareOptions.None);
-	#endregion
-
-	#region Partial Methods
-	[GeneratedRegex(@"(\d+([\.,]\d+)?)", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-	private static partial Regex NumberRegex();
 	#endregion
 }
