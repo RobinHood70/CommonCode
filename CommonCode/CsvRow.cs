@@ -9,7 +9,7 @@ using System.Diagnostics.CodeAnalysis;
 
 /// <summary>Represents a single row in a <see cref="CsvFile"/>.</summary>
 /// <remarks>Once created, the number of values in a row may not be changed.</remarks>
-public class CsvRow : IReadOnlyList<string>
+public sealed class CsvRow : IReadOnlyList<string>
 {
 	#region Fields
 	private readonly IReadOnlyDictionary<string, int> nameMap;
