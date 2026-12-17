@@ -1,40 +1,32 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>net10.0</TargetFramework>
-		<LangVersion>latest</LangVersion>
-		<Nullable>enable</Nullable>
+		<TargetFramework>net11.0</TargetFramework>
+		<RootNamespace>RobinHood70.CommonCode</RootNamespace>
 		<NeutralLanguage>en-CA</NeutralLanguage>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
-		<RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
-		<RootNamespace>RobinHood70.CommonCode</RootNamespace>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+
 		<SignAssembly>true</SignAssembly>
 		<AssemblyOriginatorKeyFile>..\Common.pfx</AssemblyOriginatorKeyFile>
-		<EnableNETAnalyzers>true</EnableNETAnalyzers>
+
 		<AnalysisLevel>latest</AnalysisLevel>
-		<AnalysisMode>AllEnabledByDefault</AnalysisMode>
-		<CsWinRTAotOptimizerEnabled>false</CsWinRTAotOptimizerEnabled>
-		<GenerateDocumentationFile>True</GenerateDocumentationFile>
+		<AnalysisMode>All</AnalysisMode>
+
+		<Version>1.0.2</Version>
 		<IncludeSymbols>true</IncludeSymbols>
-		<VersionPrefix>1.0.0</VersionPrefix>
-		<VersionSuffix>local-$([System.DateTime]::Now.ToString("yyyyMMddHHmmss"))</VersionSuffix>
-		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
+		<GeneratePackageOnBuild Condition="'$(Configuration)' == 'Release'">true</GeneratePackageOnBuild>
 		<PackageOutputPath>D:\LocalNuGet</PackageOutputPath>
-	</PropertyGroup>
-	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
-	  <DocumentationFile>D:\Source\Repos\CommonCode\CommonCode\CommonCode.xml</DocumentationFile>
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Meziantou.Analyzer" Version="1.0.750">
-		  <PrivateAssets>all</PrivateAssets>
-		  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-		</PackageReference>
-		<PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.354">
-			<PrivateAssets>all</PrivateAssets>
-			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-		</PackageReference>
+		<PackageReference Include="Meziantou.Analyzer" Version="3.0.357" PrivateAssets="all" />
+		<PackageReference Include="StyleCop.Analyzers" Version="1.3.180" PrivateAssets="all" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -43,9 +35,6 @@
 			<AutoGen>True</AutoGen>
 			<DependentUpon>Resources.resx</DependentUpon>
 		</Compile>
-	</ItemGroup>
-
-	<ItemGroup>
 		<EmbeddedResource Update="Properties\Resources.resx">
 			<Generator>ResXFileCodeGenerator</Generator>
 			<LastGenOutput>Resources.Designer.cs</LastGenOutput>

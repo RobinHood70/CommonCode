@@ -2,42 +2,32 @@
 
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
-		<LangVersion>latest</LangVersion>
-		<Nullable>enable</Nullable>
-		<NeutralLanguage>en-CA</NeutralLanguage>
-		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
-		<RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
-		<CodeAnalysisRuleSet></CodeAnalysisRuleSet>
-		<SignAssembly>true</SignAssembly>
-		<AssemblyOriginatorKeyFile>..\Common.pfx</AssemblyOriginatorKeyFile>
-		<TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+		<TargetFramework>net11.0-windows</TargetFramework>
 		<UseWPF>true</UseWPF>
 		<RootNamespace>RobinHood70.CommonCodeTester</RootNamespace>
-		<EnableNETAnalyzers>true</EnableNETAnalyzers>
-		<AnalysisLevel>latest</AnalysisLevel>
-		<AnalysisMode>Default</AnalysisMode>
+		<NeutralLanguage>en-CA</NeutralLanguage>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
 		<Configurations>Debug;Release;Mixed</Configurations>
+
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+
+		<SignAssembly>true</SignAssembly>
+		<AssemblyOriginatorKeyFile>..\Common.pfx</AssemblyOriginatorKeyFile>
+
+		<AnalysisLevel>latest</AnalysisLevel>
+		<RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
 	</PropertyGroup>
 
 	<ItemGroup>
-	  <PackageReference Include="CommunityToolkit.Mvvm" Version="8.0.0" />
-	  <PackageReference Include="Meziantou.Analyzer" Version="1.0.750">
-	    <PrivateAssets>all</PrivateAssets>
-	    <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-	  </PackageReference>
-	  <PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.354">
-	    <PrivateAssets>all</PrivateAssets>
-	    <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-	  </PackageReference>
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.0.0" />
+		<PackageReference Include="Meziantou.Analyzer" Version="1.0.750" PrivateAssets="all" />
+		<PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.354" PrivateAssets="all" />
 	</ItemGroup>
 
 	<ItemGroup>
-	  <ProjectReference Include="..\CommonCode\CommonCode.csproj" />
-	</ItemGroup>
-
-	<ItemGroup>
-	  <Folder Include="Tests\" />
+		<ProjectReference Include="..\CommonCode\CommonCode.csproj" />
 	</ItemGroup>
 
 </Project>
