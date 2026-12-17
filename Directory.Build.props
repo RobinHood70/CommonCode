@@ -12,6 +12,7 @@
 		<AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)Common.pfx</AssemblyOriginatorKeyFile>
 
 		<AnalysisLevel>latest</AnalysisLevel>
+		<DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
 	</PropertyGroup>
 
 	<ItemGroup>
