@@ -130,7 +130,8 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 		List<string> list = [];
 		foreach (var item in fields)
 		{
-			if (item.ToString() is string value)
+			var value = item.ToString();
+			if (value is not null)
 			{
 				list.Add(value);
 			}

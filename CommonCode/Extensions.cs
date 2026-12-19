@@ -209,7 +209,8 @@ public static class Extensions
 	{
 		ArgumentNullException.ThrowIfNull(node);
 		ArgumentNullException.ThrowIfNull(values);
-		if (node.List is LinkedList<T> list)
+		var list = node.List;
+		if (list is not null)
 		{
 			foreach (var newNode in values)
 			{
@@ -241,7 +242,8 @@ public static class Extensions
 	{
 		ArgumentNullException.ThrowIfNull(node);
 		ArgumentNullException.ThrowIfNull(values);
-		if (node.List is LinkedList<T> list)
+		var list = node.List;
+		if (list is not null)
 		{
 			foreach (var newNode in values)
 			{
