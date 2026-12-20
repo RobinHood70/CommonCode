@@ -3,8 +3,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 /// <summary>Reads or writes a CSV file, including tab-separated files and similar formats.</summary>
@@ -367,14 +367,9 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 		}
 		else
 		{
-			columnCount = 0;
-			foreach (var row in this)
-			{
-				if (row.Count > columnCount)
-				{
-					columnCount = row.Count;
-				}
-			}
+			columnCount = this.Count > 0
+				? this.Max(row => row.Count)
+				: 0;
 		}
 
 		foreach (var row in this)
@@ -394,6 +389,12 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 	int IList<CsvRow>.IndexOf(CsvRow item) => this.rows.IndexOf(item);
 	#endregion
 
+	#region Private Static Methods
+
+	private static bool HasLeadingOrTrailingWhitespace(string value) =>
+		value.Length > 0 && (char.IsWhiteSpace(value[0]) || char.IsWhiteSpace(value[^1]));
+	#endregion
+
 	#region Private Methods
 	private char[] GetSpecialCharacters()
 	{
@@ -411,40 +412,40 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 		return [.. specialList];
 	}
 
-	private void InternalWriteRow(TextWriter textWriter, IEnumerable<string> row, int columnCount, char[] specialChars)
+	private void InternalWriteRow(TextWriter textWriter, IEnumerable<string?> row, int columnCount, char[] specialChars)
 	{
-		List<string> rewriteFields = new(columnCount);
-		if (columnCount == 0)
-		{
-			columnCount = int.MaxValue;
-		}
+		var fields = columnCount == 0
+			? row
+			: row.Take(columnCount);
 
-		var columnNumber = 0;
-		foreach (var field in row)
+		var first = true;
+		foreach (var field in fields)
 		{
-			if (columnNumber < columnCount)
+			if (!first)
 			{
-				var value = field switch
-				{
-					null => string.Empty,
-					string when field.Length == 0 => this.EmptyFieldText ?? string.Empty,
-					_ => field
-				};
-
-				if (this.AlwaysDelimitFields ||
-					!string.Equals(value.Trim(), value, StringComparison.Ordinal) ||
-					value.IndexOfAny(specialChars) >= 0)
-				{
-					value = this.RewriteField(value);
-				}
-
-				rewriteFields.Add(value);
-				columnNumber++;
+				textWriter.Write(this.FieldSeparator);
 			}
+
+			first = false;
+
+			var value = field switch
+			{
+				null => string.Empty,
+				{ Length: 0 } => this.EmptyFieldText ?? string.Empty,
+				_ => field
+			};
+
+			if (this.AlwaysDelimitFields ||
+				HasLeadingOrTrailingWhitespace(value) ||
+				value.IndexOfAny(specialChars) >= 0)
+			{
+				value = this.RewriteField(value);
+			}
+
+			textWriter.Write(value);
 		}
 
-		var line = string.Join(this.FieldSeparator.ToString(CultureInfo.InvariantCulture), rewriteFields);
-		textWriter.WriteLine(line);
+		textWriter.WriteLine();
 	}
 
 	private string ReadField(TextReader reader, ref bool endOfLine)
@@ -508,9 +509,9 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 
 					break;
 				case var _ when character == this.EscapeCharacter:
-					var newChar = (char)reader.Read();
-					outsideValue = newChar == -1;
-					field.Append(newChar == -1 ? character : newChar);
+					var readByte = reader.Read();
+					outsideValue = readByte == -1;
+					field.Append(readByte == -1 ? character : (char)readByte);
 					break;
 				default:
 					if (outsideValue)
