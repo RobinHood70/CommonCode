@@ -1,12 +1,13 @@
 ﻿namespace RobinHood70.CommonCode;
 
+using System;
 using System.Collections;
 using System.Collections.Generic;
 
-/// <summary>A list collection that provides a Comparer.</summary>
-/// <typeparam name="T">The type of list.</typeparam>
+/// <summary>A list collection that provides a custom <see cref="IEqualityComparer{T}"/>.</summary>
+/// <typeparam name="T">The type of elements in the collection.</typeparam>
 /// <seealso cref="IList{T}" />
-public class ComparableCollection<T> : IList<T>
+public class ComparableCollection<T> : IList<T>, IReadOnlyList<T>
 {
 	#region Fields
 	private readonly List<T> list;
@@ -17,31 +18,42 @@ public class ComparableCollection<T> : IList<T>
 	/// <summary>Initializes a new instance of the <see cref="ComparableCollection{T}"/> class.</summary>
 	/// <param name="comparer">The comparer.</param>
 	public ComparableCollection(IEqualityComparer<T> comparer)
+		: this([], comparer)
 	{
-		this.list = [];
-		this.Comparer = comparer;
 	}
 
 	/// <summary>Initializes a new instance of the <see cref="ComparableCollection{T}"/> class.</summary>
 	/// <param name="capacity">The collection capacity.</param>
 	/// <param name="comparer">The comparer.</param>
 	public ComparableCollection(int capacity, IEqualityComparer<T> comparer)
+		: this(new List<T>(capacity), comparer)
 	{
-		this.list = new List<T>(capacity);
-		this.Comparer = comparer;
 	}
 
 	/// <summary>Initializes a new instance of the <see cref="ComparableCollection{T}"/> class.</summary>
 	/// <param name="collection">The collection to initialize from.</param>
 	/// <param name="comparer">The comparer.</param>
 	public ComparableCollection(IEnumerable<T> collection, IEqualityComparer<T> comparer)
+		: this(ToList(collection), comparer)
 	{
-		this.list = [.. collection];
+	}
+
+	private ComparableCollection(List<T> list, IEqualityComparer<T> comparer)
+	{
+		ArgumentNullException.ThrowIfNull(comparer);
+		this.list = list;
 		this.Comparer = comparer;
 	}
 	#endregion
 
 	#region Public Properties
+
+	/// <summary>Gets or sets the total number of elements the internal data structure can hold without resizing.</summary>
+	public int Capacity
+	{
+		get => this.list.Capacity;
+		set => this.list.Capacity = value;
+	}
 
 	/// <summary>Gets the comparer for the collection.</summary>
 	public IEqualityComparer<T> Comparer { get; }
@@ -62,7 +74,6 @@ public class ComparableCollection<T> : IList<T>
 	public T this[int index]
 	{
 		get => this.list[index];
-
 		set => this.list[index] = value;
 	}
 	#endregion
@@ -72,6 +83,10 @@ public class ComparableCollection<T> : IList<T>
 	/// <summary>Adds an item to the collection.</summary>
 	/// <param name="item">The object to add to the collection.</param>
 	public void Add(T item) => this.list.Add(item);
+
+	/// <summary>Adds the elements of the specified collection to the end of the collection.</summary>
+	/// <param name="collection">The collection whose elements should be added to the end of the collection.</param>
+	public void AddRange(IEnumerable<T> collection) => this.list.AddRange(collection);
 
 	/// <summary>Removes all items from the collection.</summary>
 	public void Clear() => this.list.Clear();
@@ -86,13 +101,18 @@ public class ComparableCollection<T> : IList<T>
 	/// <param name="arrayIndex">The zero-based index in <paramref name="array" /> at which copying begins.</param>
 	public void CopyTo(T[] array, int arrayIndex) => this.list.CopyTo(array, arrayIndex);
 
+	/// <summary>Ensures that the capacity of this collection is at least the specified value.</summary>
+	/// <param name="capacity">The minimum capacity to ensure.</param>
+	/// <returns>The new capacity of this collection.</returns>
+	public int EnsureCapacity(int capacity) => this.list.EnsureCapacity(capacity);
+
 	/// <summary>Returns an enumerator that iterates through the collection.</summary>
 	/// <returns>An enumerator that can be used to iterate through the collection.</returns>
 	public IEnumerator<T> GetEnumerator() => this.list.GetEnumerator();
 
 	/// <summary>Returns an enumerator that iterates through a collection.</summary>
 	/// <returns>An <see cref="IEnumerator"/> object that can be used to iterate through the collection.</returns>
-	IEnumerator IEnumerable.GetEnumerator() => this.list.GetEnumerator();
+	IEnumerator IEnumerable.GetEnumerator() => this.GetEnumerator();
 
 	/// <summary>Determines the index of a specific item in the list.</summary>
 	/// <param name="item">The object to locate in the list.</param>
@@ -121,21 +141,36 @@ public class ComparableCollection<T> : IList<T>
 	/// <returns><see langword="true"/> if <paramref name="item" /> was successfully removed from the collection; otherwise, <see langword="false"/>. This method also returns <see langword="false"/> if <paramref name="item" /> is not found in the original collection.</returns>
 	public bool Remove(T item)
 	{
-		// Behaviour here mirrors that of List<T>, which only removes the first instance of item, not all instances.
-		var comparer = this.Comparer;
-		foreach (var otherItem in this)
+		var index = this.IndexOf(item);
+		if (index < 0)
 		{
-			if (comparer.Equals(item, otherItem))
-			{
-				return this.list.Remove(otherItem);
-			}
+			return false;
 		}
 
-		return false;
+		this.list.RemoveAt(index);
+		return true;
 	}
 
 	/// <summary>Removes the list item at the specified index.</summary>
 	/// <param name="index">The zero-based index of the item to remove.</param>
 	public void RemoveAt(int index) => this.list.RemoveAt(index);
+
+	/// <summary>Sorts the elements in the entire collection using <see cref="Comparer"/> if it implements <see cref="IComparer{T}"/>; otherwise, the default comparer.</summary>
+	public void Sort() => this.Sort(this.Comparer as IComparer<T>);
+
+	/// <summary>Sorts the elements in the entire collection using the specified comparer.</summary>
+	/// <param name="comparer">The <see cref="IComparer{T}"/> implementation to use when comparing elements, or <see langword="null"/> to use the default comparer.</param>
+	public void Sort(IComparer<T>? comparer) => this.list.Sort(comparer);
+
+	/// <summary>Sets the capacity to the actual number of elements in the collection, if that number is less than a threshold value.</summary>
+	public void TrimExcess() => this.list.TrimExcess();
+	#endregion
+
+	#region Private Static Methods
+	private static List<T> ToList(IEnumerable<T> collection)
+	{
+		ArgumentNullException.ThrowIfNull(collection);
+		return [.. collection];
+	}
 	#endregion
 }
