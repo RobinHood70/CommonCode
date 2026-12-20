@@ -9,7 +9,7 @@ using System.Collections.Generic;
 public class IniSection : IReadOnlyList<IniKey>
 {
 	#region Fields
-	private readonly List<IniKey> keys = [];
+	private readonly List<IniKey> keys;
 	#endregion
 
 	#region Constructors

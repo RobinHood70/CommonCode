@@ -8,7 +8,7 @@ using RobinHood70.CommonCodeTester.Models;
 public class MainViewModel : ObservableRecipient
 {
 	#region Constructors
-	// public MainViewModel() => TestRunner.Initialize();
+	//// public MainViewModel() => TestRunner.Initialize();
 	#endregion
 
 	#region Public Static Properties

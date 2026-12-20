@@ -316,9 +316,14 @@ public static class Globals
 		var maxByteCount = Encoding.UTF8.GetMaxByteCount(data.Length);
 
 		byte[]? rentedBuffer = null;
+		if (maxByteCount > 512)
+		{
+			rentedBuffer = ArrayPool<byte>.Shared.Rent(maxByteCount);
+		}
+
 		var buffer = maxByteCount <= 512
 			? stackalloc byte[512]
-			: (rentedBuffer = ArrayPool<byte>.Shared.Rent(maxByteCount));
+			: rentedBuffer;
 
 		try
 		{
