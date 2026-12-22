@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using RobinHood70.CommonCode.Properties;
 
 /// <summary>Extension methods for a variety of types.</summary>
@@ -326,54 +327,42 @@ public static class Extensions
 		return text;
 	}
 
-	/// <summary>Converts the first character of a string to upper-case.</summary>
+	/// <summary>Converts the first character (or letter) of a string to upper-case.</summary>
 	/// <param name="text">The string to alter.</param>
-	/// <returns>A copy of the original string, with the first charcter converted to upper-case.</returns>
-	public static string UpperFirst(this string text) => UpperFirst(text, CultureInfo.InvariantCulture, findFirstLetter: false);
+	/// <param name="culture">The culture to use for converting the first character to upper-case (defaults to <see cref="CultureInfo.CurrentCulture"/>).</param>
+	/// <param name="findFirstLetter">If <see langword="true"/>, scans for the first letter and converts that; otherwise, only checks the first character.</param>
+	/// <returns>A copy of the original string, with the first character converted to upper-case.</returns>
+	public static string UpperFirst(this string text, CultureInfo? culture = null, bool findFirstLetter = false) =>
+		string.IsNullOrEmpty(text) ||
+		!TryGetUpperChar(text, culture, findFirstLetter, out var charIndex, out var upperChar)
+			? text
+			: UpperFirstCore(text, charIndex, upperChar);
 
-	/// <summary>Converts the first character of a string to upper-case.</summary>
-	/// <param name="text">The string to alter.</param>
-	/// <param name="culture">The culture to use for converting the first character to upper-case.</param>
-	/// <returns>A copy of the original string, with the first charcter converted to upper-case.</returns>
-	public static string UpperFirst(this string text, CultureInfo culture) => UpperFirst(text, culture, findFirstLetter: false);
+	/// <summary>Converts the first character (or letter) of a <see cref="ReadOnlySpan{T}">ReadOnlySpan&lt;char&gt;</see> to upper-case.</summary>
+	/// <param name="text">The span to alter.</param>
+	/// <param name="culture">The culture to use for converting the first character to upper-case (defaults to <see cref="CultureInfo.CurrentCulture"/>).</param>
+	/// <param name="findFirstLetter">If <see langword="true"/>, scans for the first letter and converts that; otherwise, only checks the first character.</param>
+	/// <returns>A copy of the original span, with the first character converted to upper-case.</returns>
+	public static string UpperFirst(this ReadOnlySpan<char> text, CultureInfo? culture = null, bool findFirstLetter = false) =>
+		text.IsEmpty ||
+		!TryGetUpperChar(text, culture, findFirstLetter, out var charIndex, out var upperChar)
+			? text.ToString()
+			: UpperFirstCore(text, charIndex, upperChar);
 
-	/// <summary>Converts the first character of a string to upper-case.</summary>
-	/// <param name="text">The string to alter.</param>
-	/// <param name="culture">The culture to use for converting the first character to upper-case.</param>
-	/// <param name="findFirstLetter">If <see langword="true"/>, searches for the first actual letter in the string instead of trying to upper-case whatever's at position 0.</param>
-	/// <returns>A copy of the original string, with the first charcter converted to upper-case.</returns>
-	public static string UpperFirst(this string text, CultureInfo culture, bool findFirstLetter)
+	/// <summary>Converts the first character of a <see cref="Span{T}">Span&lt;char&gt;</see> to upper-case in place.</summary>
+	/// <param name="text">The span to alter in place.</param>
+	/// <param name="culture">The culture to use for converting the first character to upper-case (defaults to <see cref="CultureInfo.CurrentCulture"/>).</param>
+	/// <param name="findFirstLetter">If <see langword="true"/>, scans for the first letter and converts that; otherwise, only checks the first character.</param>
+	/// <returns><see langword="true"/> if a character was changed; otherwise, <see langword="false"/>.</returns>
+	public static bool UpperFirstInPlace(this Span<char> text, CultureInfo? culture = null, bool findFirstLetter = false)
 	{
-		ArgumentNullException.ThrowIfNull(culture);
-		if (string.IsNullOrEmpty(text))
+		if (text.IsEmpty || !TryGetUpperChar(text, culture, findFirstLetter, out var charIndex, out var upperChar))
 		{
-			return text;
+			return false;
 		}
 
-		var charIndex = 0;
-		if (findFirstLetter)
-		{
-			while (charIndex < text.Length)
-			{
-				var c = text[charIndex];
-				if (char.IsLetter(c))
-				{
-					break;
-				}
-
-				charIndex++;
-			}
-		}
-		else
-		{
-			charIndex = 0;
-		}
-
-		var start = charIndex == 0 ? string.Empty : text[0..charIndex];
-		var upper = char.ToUpper(text[charIndex], culture);
-		var end = charIndex >= text.Length ? string.Empty : text[(charIndex + 1)..];
-
-		return string.Concat(start, upper, end);
+		text[charIndex] = upperChar;
+		return true;
 	}
 	#endregion
 
@@ -397,5 +386,50 @@ public static class Extensions
 #pragma warning restore MA0016 // Prefer return collection abstraction instead of implementation
 #pragma warning restore IDE0079 // Remove unnecessary suppression
 #endif
+	#endregion
+
+	#region Private Methods
+	private static int FindFirstLetterIndex(ReadOnlySpan<char> span)
+	{
+		for (var i = 0; i < span.Length; i++)
+		{
+			if (char.IsLetter(span[i]))
+			{
+				return i;
+			}
+		}
+
+		return -1;
+	}
+
+	private static bool TryGetUpperChar(ReadOnlySpan<char> text, CultureInfo? culture, bool findFirstLetter, out int charIndex, out char upperChar)
+	{
+		charIndex = findFirstLetter ? FindFirstLetterIndex(text) : 0;
+		if (charIndex < 0)
+		{
+			upperChar = default;
+			return false;
+		}
+
+		var originalChar = text[charIndex];
+		upperChar = char.ToUpper(originalChar, culture ?? CultureInfo.CurrentCulture);
+		return originalChar != upperChar;
+	}
+
+	private static string UpperFirstCore(ReadOnlySpan<char> source, int targetIndex, char upperChar)
+	{
+		if (source.Length == 1)
+		{
+			return upperChar.ToString();
+		}
+
+		var retval = new string('\0', source.Length);
+		var dest = MemoryMarshal.CreateSpan(
+			ref MemoryMarshal.GetReference(retval.AsSpan()),
+			retval.Length);
+		source.CopyTo(dest);
+		dest[targetIndex] = upperChar;
+		return retval;
+	}
 	#endregion
 }
