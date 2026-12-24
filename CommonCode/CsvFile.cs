@@ -83,6 +83,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 				return;
 			}
 
+			var index = 0;
 			foreach (var fieldName in value)
 			{
 				var trimmed = this.AutoTrim
@@ -93,7 +94,8 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 					trimmed = fieldValue;
 				}
 
-				this.nameMap.Add(trimmed, this.nameMap.Count);
+				this.nameMap.TryAdd(trimmed, index);
+				index++;
 			}
 		}
 	}
@@ -124,17 +126,15 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 	/// <summary>Adds the specified field values.</summary>
 	/// <param name="fields">The field values, converted to strings using the default ToString() method for the object.</param>
 	/// <returns>The CsvRow that was added.</returns>
-	public CsvRow Add(IEnumerable<object> fields)
+	public CsvRow Add(IEnumerable<object?> fields)
 	{
 		ArgumentNullException.ThrowIfNull(fields);
 		List<string> list = [];
 		foreach (var item in fields)
 		{
-			var value = item.ToString();
-			if (value is not null)
-			{
-				list.Add(value);
-			}
+			list.Add(item is null
+				? string.Empty
+				: item.ToString() ?? string.Empty);
 		}
 
 		return this.Add(list);
@@ -215,7 +215,6 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 		do
 		{
 			var value = this.ReadField(reader, ref endOfLine);
-			//// Debug.Write(value+ ",");
 			fields.Add(value);
 		}
 		while (!endOfLine);
@@ -296,7 +295,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 	/// <param name="values">The values to match.</param>
 	/// <param name="removeCount">The maximum number of rows to remove. Use -1 to remove all matching rows.</param>
 	/// <returns>True if one or more rows were removed.</returns>
-	public bool RemoveByValue(IEnumerable<string> values, int removeCount)
+	public bool RemoveByValue(IEnumerable<string> values, int removeCount = -1)
 	{
 		var retval = false;
 		var valueList = (values as IReadOnlyList<string>) ?? [.. values];
@@ -319,6 +318,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 				{
 					retval = true;
 					this.RemoveAt(index);
+					index--;
 					if (removeCount > 0)
 					{
 						removeCount--;
@@ -358,18 +358,19 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 	{
 		// We're allowing rows to be ragged internally, so figure out the highest column count and use that. If a header is specified, that always takes priority. Count could, of course, just be assumed from the first row, but even in a large list, the scan is very quick, so there's no reason not to.
 		ArgumentNullException.ThrowIfNull(writer);
-		int columnCount;
 		var specialChars = this.GetSpecialCharacters();
-		if (this.Header != null)
+		var columnCount = this.Count > 0
+			? this.Max(row => row.Count)
+			: 0;
+		if (this.Header is not null)
 		{
-			columnCount = ((this.Header as IReadOnlyCollection<string>) ?? [.. this.Header]).Count;
+			var headerCount = this.Header.Count();
+			if (columnCount < headerCount)
+			{
+				columnCount = headerCount;
+			}
+
 			this.InternalWriteRow(writer, this.Header, columnCount, specialChars);
-		}
-		else
-		{
-			columnCount = this.Count > 0
-				? this.Max(row => row.Count)
-				: 0;
 		}
 
 		foreach (var row in this)
@@ -454,15 +455,20 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 		var insideDelims = false;
 		var outsideValue = true;
 		var endOfField = false;
+		var protectedLength = 0;
+
 		while (!endOfField)
 		{
-			var character = (char)reader.Read();
+			var readVal = reader.Read();
+			if (readVal == -1)
+			{
+				endOfLine = true;
+				break;
+			}
+
+			var character = (char)readVal;
 			switch (character)
 			{
-				case '\uFFFF':
-					endOfField = true;
-					endOfLine = true;
-					break;
 				case '\n':
 				case '\r':
 				case '\u2028':
@@ -470,6 +476,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 					if (insideDelims)
 					{
 						field.Append(character);
+						protectedLength = field.Length;
 					}
 					else
 					{
@@ -487,12 +494,14 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 					if (!outsideValue && this.DoubleUpDelimiters && reader.Peek() == this.FieldDelimiter)
 					{
 						_ = reader.Read();
-						field.Append('"');
+						field.Append(this.FieldDelimiter.Value);
+						protectedLength = field.Length;
 					}
 					else
 					{
 						outsideValue = insideDelims;
 						insideDelims = !insideDelims;
+						protectedLength = field.Length;
 					}
 
 					break;
@@ -501,6 +510,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 					{
 						outsideValue = false;
 						field.Append(character);
+						protectedLength = field.Length;
 					}
 					else
 					{
@@ -512,6 +522,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 					var readByte = reader.Read();
 					outsideValue = readByte == -1;
 					field.Append(readByte == -1 ? character : (char)readByte);
+					protectedLength = field.Length;
 					break;
 				default:
 					if (outsideValue)
@@ -520,15 +531,25 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 						{
 							outsideValue = false;
 							field.Append(character);
+							protectedLength = field.Length;
 						}
 					}
 					else
 					{
 						field.Append(character);
+						if (insideDelims || !char.IsWhiteSpace(character))
+						{
+							protectedLength = field.Length;
+						}
 					}
 
 					break;
 			}
+		}
+
+		if (this.AutoTrim && protectedLength < field.Length)
+		{
+			field.Length = protectedLength;
 		}
 
 		return field.ToString();
@@ -537,34 +558,63 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 	private string RewriteField(string field)
 	{
 		StringBuilder sb = new();
-		foreach (var character in field)
+		if (this.FieldDelimiter.HasValue)
 		{
-			if (character == this.FieldDelimiter)
+			var delim = this.FieldDelimiter.Value;
+			sb.Append(delim);
+			foreach (var character in field)
 			{
-				if (this.DoubleUpDelimiters)
+				if (character == delim)
 				{
-					sb.Append(this.FieldDelimiter.Value, 2);
+					if (this.DoubleUpDelimiters)
+					{
+						sb.Append(delim, 2);
+					}
+					else
+					{
+						if (this.EscapeCharacter.HasValue)
+						{
+							sb.Append(this.EscapeCharacter.Value);
+						}
+
+						sb.Append(delim);
+					}
+				}
+				else if (character == this.EscapeCharacter)
+				{
+					sb.Append(this.EscapeCharacter.Value, 2);
 				}
 				else
 				{
-					sb.Append(this.EscapeCharacter + this.FieldDelimiter.Value);
+					sb.Append(character);
 				}
 			}
-			else if (character == this.EscapeCharacter)
+
+			sb.Append(delim);
+		}
+		else
+		{
+			foreach (var character in field)
 			{
-				sb.Append(this.EscapeCharacter.Value, 2);
-			}
-			else if (character == this.FieldSeparator)
-			{
-				sb.Append(this.FieldSeparator);
-			}
-			else
-			{
-				sb.Append(character);
+				if (character == this.EscapeCharacter ||
+					character == this.FieldSeparator ||
+					character is '\n' or '\r' or '\u2028' or '\u2029')
+				{
+					if (this.EscapeCharacter.HasValue)
+					{
+						sb.Append(this.EscapeCharacter.Value);
+					}
+
+					sb.Append(character);
+				}
+				else
+				{
+					sb.Append(character);
+				}
 			}
 		}
 
-		return this.FieldDelimiter.HasValue ? this.FieldDelimiter.Value + sb.ToString() + this.FieldDelimiter.Value : sb.ToString();
+		return sb.ToString();
 	}
 	#endregion
 }

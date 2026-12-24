@@ -4,6 +4,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 
 // TODO: Implement IDataRecord on this class and IDataReader on CsvFile (with a few not supported).
 
@@ -26,7 +27,7 @@ public sealed class CsvRow : IReadOnlyList<string>
 		if (nameMap.Count > this.fields.Count)
 		{
 			this.fields.Capacity = nameMap.Count;
-			this.fields.AddRange(new string[nameMap.Count - this.fields.Count]);
+			this.fields.AddRange(Enumerable.Repeat(string.Empty, nameMap.Count - this.fields.Count));
 		}
 	}
 	#endregion
@@ -78,16 +79,13 @@ public sealed class CsvRow : IReadOnlyList<string>
 
 	/// <summary>Returns a dictionary that maps field names to their corresponding values.</summary>
 	/// <returns>An <see cref="IReadOnlyDictionary{TKey, TValue}"/> containing the field names as keys and their associated values as strings.</returns>
-	/// <remarks>The dictionary is writable in order to allow the user to filter or otherwise modify it, however changes to it will not be reflected in the field values. Unnamed columns will be ignored in the resulting dictionary. In the event of a key conflict, only the first value will be included in the dictionary; other columns with the same name will be silently ignored.</remarks>
+	/// <remarks>The dictionary is writable in order to allow the user to filter or otherwise modify it, however changes to it will not be reflected in the field values. In the event of a key conflict, only the first value will be included in the dictionary; other columns with the same name will be silently ignored.</remarks>
 	public IDictionary<string, string> ToDictionary()
 	{
 		var dict = new Dictionary<string, string>(this.nameMap.Count, StringComparer.Ordinal);
 		foreach (var (name, index) in this.nameMap)
 		{
-			if (name.Trim().Length != 0 && !dict.ContainsKey(name))
-			{
-				dict[name] = this.fields[index];
-			}
+			dict[name] = this.fields[index];
 		}
 
 		return dict;
