@@ -19,7 +19,7 @@ namespace RobinHood70.CommonCode.Properties {
     // class via a tool like ResGen or Visual Studio.
     // To add or remove a member, edit your .ResX file then rerun ResGen
     // with the /str option, or rebuild your VS project.
-    [global::System.CodeDom.Compiler.GeneratedCodeAttribute("System.Resources.Tools.StronglyTypedResourceBuilder", "17.0.0.0")]
+    [global::System.CodeDom.Compiler.GeneratedCodeAttribute("System.Resources.Tools.StronglyTypedResourceBuilder", "18.0.0.0")]
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
     [global::System.Runtime.CompilerServices.CompilerGeneratedAttribute()]
     internal class Resources {
@@ -70,6 +70,15 @@ namespace RobinHood70.CommonCode.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Buffer is too small for the requested offset and length..
+        /// </summary>
+        internal static string BufferTooSmall {
+            get {
+                return ResourceManager.GetString("BufferTooSmall", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The collection {0} must contain values; it cannot be null or empty..
         /// </summary>
         internal static string CollectionEmpty {
@@ -79,11 +88,29 @@ namespace RobinHood70.CommonCode.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Column &apos;{0}&apos; was not found..
+        /// </summary>
+        internal static string ColumnNotFound {
+            get {
+                return ResourceManager.GetString("ColumnNotFound", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Array bounds must be greater than zero..
         /// </summary>
         internal static string InvalidArrayBounds {
             get {
                 return ResourceManager.GetString("InvalidArrayBounds", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Text is not valid Base64..
+        /// </summary>
+        internal static string InvalidBase64 {
+            get {
+                return ResourceManager.GetString("InvalidBase64", resourceCulture);
             }
         }
         

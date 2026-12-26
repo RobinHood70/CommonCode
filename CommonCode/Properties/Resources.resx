@@ -120,11 +120,20 @@
   <data name="ArrayTooSmall" xml:space="preserve">
     <value>Array size is less than the dimensions specified.</value>
   </data>
+  <data name="BufferTooSmall" xml:space="preserve">
+    <value>Buffer is too small for the requested offset and length.</value>
+  </data>
   <data name="CollectionEmpty" xml:space="preserve">
     <value>The collection {0} must contain values; it cannot be null or empty.</value>
   </data>
+  <data name="ColumnNotFound" xml:space="preserve">
+    <value>Column '{0}' was not found.</value>
+  </data>
   <data name="InvalidArrayBounds" xml:space="preserve">
     <value>Array bounds must be greater than zero.</value>
+  </data>
+  <data name="InvalidBase64" xml:space="preserve">
+    <value>Text is not valid Base64.</value>
   </data>
   <data name="InvalidFourCC" xml:space="preserve">
     <value>The four-character code is not four characters.</value>

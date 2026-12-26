@@ -3,19 +3,39 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
 
+// TODO: Implement IDataReader
+
 /// <summary>Reads or writes a CSV file, including tab-separated files and similar formats.</summary>
 /// <remarks>This class is primarily designed to handle entire files at once. <see cref="TextReader"/>- and <see cref="TextWriter"/>-based methods are also available to support streaming and the like.</remarks>
-/// <remarks>Initializes a new instance of the <see cref="CsvFile"/> class.</remarks>
-/// <param name="fullPath">The full path of the file.</param>
-public sealed class CsvFile(string fullPath) : IList<CsvRow>
+public sealed class CsvFile : IList<CsvRow>
 {
 	#region Fields
-	private readonly Dictionary<string, int> nameMap = new(StringComparer.Ordinal);
+	private readonly List<string> header = [];
+	private readonly Dictionary<string, int> nameMap;
 	private readonly List<CsvRow> rows = [];
+
+	/// <summary>Initializes a new instance of the <see cref="CsvFile"/> class.</summary>
+	/// <param name="fullPath">The full path of the file.</param>
+	public CsvFile(string fullPath)
+		: this(fullPath, StringComparer.Ordinal)
+	{
+	}
+
+	/// <summary>Initializes a new instance of the <see cref="CsvFile"/> class.</summary>
+	/// <param name="fullPath">The full path of the file.</param>
+	/// <param name="comparer">The equality comparer to use for name lookups.</param>
+	public CsvFile(string fullPath, IEqualityComparer<string> comparer)
+	{
+		ArgumentException.ThrowIfNullOrEmpty(fullPath);
+		ArgumentNullException.ThrowIfNull(comparer);
+		this.FullPath = fullPath;
+		this.nameMap = new Dictionary<string, int>(comparer);
+	}
 	#endregion
 
 	#region Public Properties
@@ -31,6 +51,9 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 
 	/// <summary>Gets the number of rows currently in the file.</summary>
 	public int Count => this.rows.Count;
+
+	/// <summary>Gets or sets the format provider to use for numbers and dates.</summary>
+	public IFormatProvider FormatProvider { get; set; } = CultureInfo.InvariantCulture;
 
 	/// <summary>Gets a value indicating whether to double up the <see cref="FieldDelimiter"/> character if emitted as part of the field value or use the <see cref="EscapeCharacter"/>.</summary>
 	/// <value>
@@ -64,44 +87,29 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 
 	/// <summary>Gets the full path to the file to load.</summary>
 	/// <remarks>Currently, this can be specified either in the constructor or in the Load method; in future, it will only be available in the constructor.</remarks>
-	public string FullPath { get; } = fullPath;
+	public string FullPath { get; }
 
 	/// <summary>Gets a value indicating whether the text file contains a header or not.</summary>
-	public bool HasHeader { get; init; } = true;
+	public bool IncludeHeader { get; init; } = true;
 
-	/// <summary>Gets or sets the header row.</summary>
+	/// <summary>Gets the header row.</summary>
 	/// <value>The header row. <see langword="null"/> if there is no header row (<c>HasHeader = false</c> or there are no rows in the file).</value>
-	public IEnumerable<string>? Header
-	{
-		get;
-		set
-		{
-			field = value;
-			this.nameMap.Clear();
-			if (value is null)
-			{
-				return;
-			}
+	public IReadOnlyList<string> Header => this.header;
 
-			var index = 0;
-			foreach (var fieldName in value)
-			{
-				var trimmed = this.AutoTrim
-					? fieldName.Trim()
-					: fieldName;
-				if (this.HeaderFieldMap.TryGetValue(trimmed, out var fieldValue))
-				{
-					trimmed = fieldValue;
-				}
-
-				this.nameMap.TryAdd(trimmed, index);
-				index++;
-			}
-		}
-	}
+	/// <summary>Gets the map of field names to column indeces.</summary>
+	public IReadOnlyDictionary<string, int> NameMap => this.nameMap;
 
 	/// <summary>Gets the number of lines to skip if the file has rows before the header row or first line of data.</summary>
 	public int SkipLines { get; init; }
+
+	/// <summary>Gets a collection of values that count as <see langword="false"/> when evaluating booleans.</summary>
+	public ICollection<string> TreatAsFalse { get; } = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase) { "false" };
+
+	/// <summary>Gets a collection of values that count as null (<see cref="DBNull.Value"/>).</summary>
+	public ICollection<string> TreatAsNull { get; } = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase);
+
+	/// <summary>Gets a collection of values that count as <see langword="true"/> when evaluating booleans.</summary>
+	public ICollection<string> TreatAsTrue { get; } = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase) { "true" };
 	#endregion
 
 	#region Interface Properties
@@ -151,28 +159,51 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 	public CsvRow Add(IEnumerable<string> fields)
 	{
 		ArgumentNullException.ThrowIfNull(fields);
-		return this.Add(new CsvRow(fields, this.nameMap));
+		var row = new CsvRow(this, fields);
+		this.rows.Add(row);
+		return row;
 	}
 
-	/// <summary>Adds a <see cref="CsvRow"/> directly to the file.</summary>
-	/// <param name="item">The row to add to the file.</param>
-	/// <returns>The original <paramref name="item"/> parameter.</returns>
-	public CsvRow Add(CsvRow item)
+	/// <summary>Adds a header with the specified field names. Existing header, if any, will be replaced.</summary>
+	/// <param name="fieldNames">The field names. Set to <see langword="null"/> or an empty list to clear the header.</param>
+	public void AddHeader(IEnumerable<string> fieldNames)
 	{
-		ArgumentNullException.ThrowIfNull(item);
-		this.rows.Add(item);
-		return item;
+		this.header.Clear();
+		this.nameMap.Clear();
+		if (fieldNames is null)
+		{
+			return;
+		}
+
+		var index = 0;
+		foreach (var fieldName in fieldNames)
+		{
+			var trimmed = this.AutoTrim
+				? fieldName.Trim()
+				: fieldName;
+			this.header.Add(trimmed);
+			this.nameMap.TryAdd(trimmed, index);
+			index++;
+		}
 	}
 
-	/// <summary>Adds a header with the specified field names.</summary>
+	/// <summary>Adds a header with the specified field names. Existing header, if any, will be replaced.</summary>
 	/// <param name="fieldNames">The field names.</param>
-	public void AddHeader(params string[] fieldNames) => this.Header = fieldNames;
+	public void AddHeader(params string[] fieldNames) => this.AddHeader((IEnumerable<string>)fieldNames);
 
-	/// <summary>Removes all items from the file and clears the header.</summary>
-	public void Clear()
+	/// <summary>Removes all items from the file and, optionally, clears the header.</summary>
+	public void Clear() => this.Clear(true);
+
+	/// <summary>Removes all items from the file and, optionally, clears the header.</summary>
+	/// <param name="clearHeader">Whether or not to clear the header as well as the data rows.</param>
+	public void Clear(bool clearHeader)
 	{
 		this.rows.Clear();
-		this.Header = null;
+		if (clearHeader)
+		{
+			this.header.Clear();
+			this.nameMap.Clear();
+		}
 	}
 
 	/// <summary>Copies the rows of the file to an array, starting at a particular array index.</summary>
@@ -189,11 +220,10 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 	/// <param name="item">The row to insert into the file.</param>
 	public void Insert(int index, CsvRow item) => this.rows.Insert(index, item);
 
-	/// <summary>Reads and parses a CSV file.</summary>
+	/// <summary>Reads a CSV file and stores it internally.</summary>
 	public void Load()
 	{
-		using StreamReader reader = new(this.FullPath, this.Encoding);
-		foreach (var row in this.ReadRows(reader))
+		foreach (var row in this.ReadRows())
 		{
 			this.Add(row);
 		}
@@ -202,7 +232,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 	/// <summary>Reads a single row from a <see cref="TextReader"/>.</summary>
 	/// <param name="reader">The <see cref="TextReader"/> to read from.</param>
 	/// <returns>A list of the field values as strings or null if the end of the file has been reached.</returns>
-	public IList<string>? ReadFields(TextReader reader)
+	public IReadOnlyList<string>? ReadFields(TextReader reader)
 	{
 		ArgumentNullException.ThrowIfNull(reader);
 		if (reader.Peek() == -1)
@@ -210,7 +240,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 			return null;
 		}
 
-		List<string> fields = new(this.nameMap.Count);
+		List<string> fields = new(this.header.Count);
 		var endOfLine = false;
 		do
 		{
@@ -231,7 +261,7 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 		var fields = this.ReadFields(reader);
 		return fields is null
 			? null
-			: new CsvRow(fields, this.nameMap);
+			: new CsvRow(this, fields);
 	}
 
 	/// <summary>Iterates through the rows of the file sequentially but does not add them to the collection.</summary>
@@ -239,46 +269,28 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 	public IEnumerable<CsvRow> ReadRows()
 	{
 		using StreamReader reader = new(this.FullPath, this.Encoding);
-		foreach (var row in this.ReadRows(reader))
+		for (var i = 0; i < this.SkipLines; i++)
+		{
+			reader.ReadLine();
+		}
+
+		this.Clear(true);
+		if (this.IncludeHeader)
+		{
+			var headerFields = this.ReadFields(reader);
+			if (headerFields is null)
+			{
+				yield break;
+			}
+
+			this.AddHeader(headerFields);
+		}
+
+		var row = this.ReadRow(reader);
+		while (row is not null)
 		{
 			yield return row;
-		}
-	}
-
-	/// <summary>Iterates through the rows of the file sequentially but does not add them to the collection.</summary>
-	/// <param name="reader">The <see cref="TextReader"/> to read from.</param>
-	/// <returns>The <see cref="CsvRow"/>s from the file.</returns>
-	public IEnumerable<CsvRow> ReadRows(TextReader reader)
-	{
-		ArgumentNullException.ThrowIfNull(reader);
-		return ReadRows();
-
-		IEnumerable<CsvRow> ReadRows()
-		{
-			for (var i = 0; i < this.SkipLines; i++)
-			{
-				reader.ReadLine();
-			}
-
-			this.Header = null;
-			this.Clear();
-			if (this.HasHeader)
-			{
-				var header = this.ReadFields(reader);
-				if (header is null)
-				{
-					yield break;
-				}
-
-				this.Header = header;
-			}
-
-			var row = this.ReadRow(reader);
-			while (row is not null)
-			{
-				yield return row;
-				row = this.ReadRow(reader);
-			}
+			row = this.ReadRow(reader);
 		}
 	}
 
@@ -342,6 +354,42 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 		this.WriteText(writeStream);
 	}
 
+	/// <summary>Updates the name of a single column in the header.</summary>
+	/// <param name="oldName">The previous name of the column.</param>
+	/// <param name="newName">The current name of the column.</param>
+	/// <returns><see langword="true"/> if the request column name was updated; <see langword="false"/> if the column was not found.</returns>
+	public bool UpdateColumnName(string oldName, string newName)
+	{
+		if (!this.nameMap.TryGetValue(oldName, out var index))
+		{
+			return false;
+		}
+
+		this.header[index] = newName;
+		this.nameMap.Remove(oldName);
+		this.nameMap.Add(newName, index);
+		return true;
+	}
+
+	/// <summary>Resets all TreatAs collections to their default values.</summary>
+	public void UseDefaultTreatAs()
+	{
+		this.TreatAsFalse.Clear();
+		this.TreatAsNull.Clear();
+		this.TreatAsTrue.Clear();
+		this.TreatAsFalse.Add("false");
+		this.TreatAsTrue.Add("true");
+	}
+
+	/// <summary>Resets <see cref="TreatAsFalse"/> and <see cref="TreatAsTrue"/> to match PHP's filter_var() function. Specifically, in addition to the standard boolean "true/"false" values, "1", "on", and "yes" will be treated as true and "0", "off", "no", <see cref="string.Empty"/>, and <see langword="null"/> will be treated as false.</summary>
+	public void UsePhpBooleans()
+	{
+		this.TreatAsFalse.Clear();
+		this.TreatAsTrue.Clear();
+		this.TreatAsFalse.AddRange("0", "off", "no", string.Empty);
+		this.TreatAsTrue.AddRange("1", "on", "yes");
+	}
+
 	/// <summary>Writes a row to the specified <see cref="TextWriter"/> derivative.</summary>
 	/// <param name="writer">The <see cref="TextWriter"/> derivative to write to.</param>
 	/// <param name="row">The values for the row. This parameter allows for any string enumeration and may thus be either plain data or a <see cref="CsvRow"/>.</param>
@@ -362,14 +410,9 @@ public sealed class CsvFile(string fullPath) : IList<CsvRow>
 		var columnCount = this.Count > 0
 			? this.Max(row => row.Count)
 			: 0;
-		if (this.Header is not null)
+		if (this.IncludeHeader && this.Header.Count != 0)
 		{
-			var headerCount = this.Header.Count();
-			if (columnCount < headerCount)
-			{
-				columnCount = headerCount;
-			}
-
+			columnCount = Math.Max(columnCount, this.Header.Count);
 			this.InternalWriteRow(writer, this.Header, columnCount, specialChars);
 		}
 
