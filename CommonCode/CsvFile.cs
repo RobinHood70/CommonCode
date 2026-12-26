@@ -12,7 +12,7 @@ using System.Text;
 
 /// <summary>Reads or writes a CSV file, including tab-separated files and similar formats.</summary>
 /// <remarks>This class is primarily designed to handle entire files at once. <see cref="TextReader"/>- and <see cref="TextWriter"/>-based methods are also available to support streaming and the like.</remarks>
-public sealed class CsvFile : IList<CsvRow>
+public sealed class CsvFile : IReadOnlyList<CsvRow>
 {
 	#region Fields
 	private readonly List<string> header = [];
@@ -55,7 +55,7 @@ public sealed class CsvFile : IList<CsvRow>
 	/// <summary>Gets or sets the format provider to use for numbers and dates.</summary>
 	public IFormatProvider FormatProvider { get; set; } = CultureInfo.InvariantCulture;
 
-	/// <summary>Gets a value indicating whether to double up the <see cref="FieldDelimiter"/> character if emitted as part of the field value or use the <see cref="EscapeCharacter"/>.</summary>
+	/// <summary>Gets a value indicating whether to double up the <see cref="TextDelimiter"/> character if emitted as part of the field value or use the <see cref="EscapeCharacter"/>.</summary>
 	/// <value>
 	///   <see langword="true"/> if a delimiter character should be emitted twice; <see langword="false"/> if it should be escaped instead.</value>
 	public bool DoubleUpDelimiters { get; init; } = true;
@@ -72,14 +72,6 @@ public sealed class CsvFile : IList<CsvRow>
 	/// <summary>Gets the escape character.</summary>
 	/// <value>The escape character.</value>
 	public char? EscapeCharacter { get; init; }
-
-	/// <summary>Gets the field delimiter.</summary>
-	/// <value>The field delimiter. Defaults to a double-quote (<c>"</c>).</value>
-	public char? FieldDelimiter { get; init; } = '"';
-
-	/// <summary>Gets a dictionary that maps original field names (typically from the file) to new names.</summary>
-	/// <remarks>Field names not present in the dictionary will retain their original names. Entries here will only be read when the Header property is set, so they should usually be set after opening the file but before reading from it, then left alone.</remarks>
-	public IDictionary<string, string> HeaderFieldMap { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
 	/// <summary>Gets the field separator.</summary>
 	/// <value>The field separator. Defaults to a comma (<c>,</c>).</value>
@@ -102,6 +94,10 @@ public sealed class CsvFile : IList<CsvRow>
 	/// <summary>Gets the number of lines to skip if the file has rows before the header row or first line of data.</summary>
 	public int SkipLines { get; init; }
 
+	/// <summary>Gets the text delimiter.</summary>
+	/// <value>The text delimiter. Defaults to a double-quote (<c>"</c>).</value>
+	public char? TextDelimiter { get; init; } = '"';
+
 	/// <summary>Gets a collection of values that count as <see langword="false"/> when evaluating booleans.</summary>
 	public ICollection<string> TreatAsFalse { get; } = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase) { "false" };
 
@@ -112,21 +108,13 @@ public sealed class CsvFile : IList<CsvRow>
 	public ICollection<string> TreatAsTrue { get; } = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase) { "true" };
 	#endregion
 
-	#region Interface Properties
-	bool ICollection<CsvRow>.IsReadOnly => false;
-	#endregion
-
 	#region Public Indexers
 
 	/// <summary>Gets the <see cref="CsvRow"/> at the specified index.</summary>
 	/// <param name="index">The index.</param>
 	/// <value>The <see cref="CsvRow"/>.</value>
 	/// <returns>The row at the specified index.</returns>
-	public CsvRow this[int index]
-	{
-		get => this.rows[index];
-		set => this.rows[index] = value;
-	}
+	public CsvRow this[int index] => this.rows[index];
 	#endregion
 
 	#region Public Methods
@@ -166,7 +154,8 @@ public sealed class CsvFile : IList<CsvRow>
 
 	/// <summary>Adds a header with the specified field names. Existing header, if any, will be replaced.</summary>
 	/// <param name="fieldNames">The field names. Set to <see langword="null"/> or an empty list to clear the header.</param>
-	public void AddHeader(IEnumerable<string> fieldNames)
+	/// <remarks>There is no check for duplicate column names. These are allowed, though only the first will be caught by <see cref="NameMap"/>. Any <see langword="null"/> values in the list will be converted to empty strings.</remarks>
+	public void AddHeader(IEnumerable<string>? fieldNames)
 	{
 		this.header.Clear();
 		this.nameMap.Clear();
@@ -178,9 +167,11 @@ public sealed class CsvFile : IList<CsvRow>
 		var index = 0;
 		foreach (var fieldName in fieldNames)
 		{
-			var trimmed = this.AutoTrim
-				? fieldName.Trim()
-				: fieldName;
+			var trimmed = fieldName is null
+				? string.Empty
+				: this.AutoTrim
+					? fieldName.Trim()
+					: fieldName;
 			this.header.Add(trimmed);
 			this.nameMap.TryAdd(trimmed, index);
 			index++;
@@ -216,11 +207,17 @@ public sealed class CsvFile : IList<CsvRow>
 	public IEnumerator<CsvRow> GetEnumerator() => this.rows.GetEnumerator();
 
 	/// <summary>Inserts a row into the file at the specified index.</summary>
-	/// <param name="index">The zero-based index at which <paramref name="item" /> should be inserted.</param>
-	/// <param name="item">The row to insert into the file.</param>
-	public void Insert(int index, CsvRow item) => this.rows.Insert(index, item);
+	/// <param name="index">The zero-based index at which <paramref name="fields" /> should be inserted.</param>
+	/// <param name="fields">The fields to insert into the file.</param>
+	public void Insert(int index, IEnumerable<string> fields)
+	{
+		ArgumentOutOfRangeException.ThrowIfNegative(index);
+		ArgumentOutOfRangeException.ThrowIfGreaterThan(index, this.rows.Count);
+		ArgumentNullException.ThrowIfNull(fields);
+		this.rows.Insert(index, new CsvRow(this, fields));
+	}
 
-	/// <summary>Reads a CSV file and stores it internally.</summary>
+	/// <summary>Reads a CSV file and stores it internally, clearing out any previously loaded information.</summary>
 	public void Load()
 	{
 		foreach (var row in this.ReadRows())
@@ -240,7 +237,11 @@ public sealed class CsvFile : IList<CsvRow>
 			return null;
 		}
 
-		List<string> fields = new(this.header.Count);
+		// Field length *should* normally be the same length as the header, if there is one.
+		var capacity = this.IncludeHeader
+			? this.header.Count
+			: 0;
+		var fields = new List<string>(capacity);
 		var endOfLine = false;
 		do
 		{
@@ -264,17 +265,17 @@ public sealed class CsvFile : IList<CsvRow>
 			: new CsvRow(this, fields);
 	}
 
-	/// <summary>Iterates through the rows of the file sequentially but does not add them to the collection.</summary>
+	/// <summary>Clears any existing information, then reads the file and returns an enumeration of <see cref="CsvRow"/>s.</summary>
 	/// <returns>The <see cref="CsvRow"/>s from the file.</returns>
 	public IEnumerable<CsvRow> ReadRows()
 	{
+		this.Clear(true);
 		using StreamReader reader = new(this.FullPath, this.Encoding);
 		for (var i = 0; i < this.SkipLines; i++)
 		{
 			reader.ReadLine();
 		}
 
-		this.Clear(true);
 		if (this.IncludeHeader)
 		{
 			var headerFields = this.ReadFields(reader);
@@ -301,7 +302,12 @@ public sealed class CsvFile : IList<CsvRow>
 
 	/// <summary>Removes the row at the specified index.</summary>
 	/// <param name="index">The zero-based index of the row to remove.</param>
-	public void RemoveAt(int index) => this.rows.RemoveAt(index);
+	public void RemoveAt(int index)
+	{
+		ArgumentOutOfRangeException.ThrowIfNegative(index);
+		ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, this.Count);
+		this.rows.RemoveAt(index);
+	}
 
 	/// <summary>Removes a row based on an exact value match.</summary>
 	/// <param name="values">The values to match.</param>
@@ -309,37 +315,42 @@ public sealed class CsvFile : IList<CsvRow>
 	/// <returns>True if one or more rows were removed.</returns>
 	public bool RemoveByValue(IEnumerable<string> values, int removeCount = -1)
 	{
+		ArgumentNullException.ThrowIfNull(values);
+		if (removeCount == 0)
+		{
+			return false;
+		}
+
+		var valueList = new List<string>();
+		if (this.AutoTrim)
+		{
+			foreach (var value in values)
+			{
+				valueList.Add(value.Trim());
+			}
+		}
+		else
+		{
+			valueList.AddRange(values);
+		}
+
 		var retval = false;
-		var valueList = (values as IReadOnlyList<string>) ?? [.. values];
-		for (var index = 0; index < this.Count; index++)
+		var index = 0;
+		while (index < this.Count)
 		{
 			var row = this[index];
-			if (valueList.Count == row.Count)
+			if (valueList.SequenceEqual(row, StringComparer.Ordinal))
 			{
-				var match = true;
-				for (var i = 0; i < valueList.Count; i++)
+				retval = true;
+				this.RemoveAt(index);
+				if (removeCount > 0 && --removeCount == 0)
 				{
-					if (!string.Equals(valueList[i], row[i], StringComparison.Ordinal))
-					{
-						match = false;
-						break;
-					}
+					break;
 				}
-
-				if (match)
-				{
-					retval = true;
-					this.RemoveAt(index);
-					index--;
-					if (removeCount > 0)
-					{
-						removeCount--;
-						if (removeCount == 0)
-						{
-							break;
-						}
-					}
-				}
+			}
+			else
+			{
+				index++;
 			}
 		}
 
@@ -360,6 +371,19 @@ public sealed class CsvFile : IList<CsvRow>
 	/// <returns><see langword="true"/> if the request column name was updated; <see langword="false"/> if the column was not found.</returns>
 	public bool UpdateColumnName(string oldName, string newName)
 	{
+		ArgumentNullException.ThrowIfNull(oldName);
+		ArgumentNullException.ThrowIfNull(newName);
+		if (this.AutoTrim)
+		{
+			oldName = oldName.Trim();
+			newName = newName.Trim();
+		}
+
+		if (oldName.OrdinalEquals(newName) || this.nameMap.ContainsKey(newName))
+		{
+			return false;
+		}
+
 		if (!this.nameMap.TryGetValue(oldName, out var index))
 		{
 			return false;
@@ -424,17 +448,10 @@ public sealed class CsvFile : IList<CsvRow>
 	#endregion
 
 	#region Interface Methods
-	void ICollection<CsvRow>.Add(CsvRow item) => this.rows.Add(item);
-
-	bool ICollection<CsvRow>.Contains(CsvRow item) => this.rows.Contains(item);
-
 	IEnumerator IEnumerable.GetEnumerator() => this.rows.GetEnumerator();
-
-	int IList<CsvRow>.IndexOf(CsvRow item) => this.rows.IndexOf(item);
 	#endregion
 
 	#region Private Static Methods
-
 	private static bool HasLeadingOrTrailingWhitespace(string value) =>
 		value.Length > 0 && (char.IsWhiteSpace(value[0]) || char.IsWhiteSpace(value[^1]));
 	#endregion
@@ -448,9 +465,9 @@ public sealed class CsvFile : IList<CsvRow>
 			specialList.Add(this.EscapeCharacter.Value);
 		}
 
-		if (this.FieldDelimiter.HasValue)
+		if (this.TextDelimiter.HasValue)
 		{
-			specialList.Add(this.FieldDelimiter.Value);
+			specialList.Add(this.TextDelimiter.Value);
 		}
 
 		return [.. specialList];
@@ -458,9 +475,13 @@ public sealed class CsvFile : IList<CsvRow>
 
 	private void InternalWriteRow(TextWriter textWriter, IEnumerable<string?> row, int columnCount, char[] specialChars)
 	{
-		var fields = columnCount == 0
+		var fields = new List<string?>(columnCount == 0
 			? row
-			: row.Take(columnCount);
+			: row.Take(columnCount));
+		if (fields.Count < columnCount)
+		{
+			fields.AddRange(Enumerable.Repeat(string.Empty, columnCount - fields.Count));
+		}
 
 		var first = true;
 		foreach (var field in fields)
@@ -533,11 +554,11 @@ public sealed class CsvFile : IList<CsvRow>
 					}
 
 					break;
-				case var _ when character == this.FieldDelimiter:
-					if (!outsideValue && this.DoubleUpDelimiters && reader.Peek() == this.FieldDelimiter)
+				case var _ when character == this.TextDelimiter:
+					if (!outsideValue && this.DoubleUpDelimiters && reader.Peek() == this.TextDelimiter)
 					{
 						_ = reader.Read();
-						field.Append(this.FieldDelimiter.Value);
+						field.Append(this.TextDelimiter.Value);
 						protectedLength = field.Length;
 					}
 					else
@@ -601,9 +622,9 @@ public sealed class CsvFile : IList<CsvRow>
 	private string RewriteField(string field)
 	{
 		StringBuilder sb = new();
-		if (this.FieldDelimiter.HasValue)
+		if (this.TextDelimiter.HasValue)
 		{
-			var delim = this.FieldDelimiter.Value;
+			var delim = this.TextDelimiter.Value;
 			sb.Append(delim);
 			foreach (var character in field)
 			{
