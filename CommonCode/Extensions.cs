@@ -104,6 +104,7 @@ public static class Extensions
 	/// <typeparam name="T">The type of the original enumerable.</typeparam>
 	/// <param name="enumerable">The enumerable to convert.</param>
 	/// <returns>The existing enumerable as an IReadOnlyList or a new list.</returns>
+	/// <remarks>While useful in many situations, be careful with how you use this, as updating the resulting list can update the original list as well if it was already an IReadOnlyList&lt;T>.</remarks>
 	public static IReadOnlyList<T> AsReadOnlyList<T>(this IEnumerable<T>? enumerable) => enumerable switch
 	{
 		null => [],
@@ -364,28 +365,6 @@ public static class Extensions
 		text[charIndex] = upperChar;
 		return true;
 	}
-	#endregion
-
-	#region Honeypot Methods
-#if DEBUG
-#pragma warning disable IDE0079 // Remove unnecessary suppression
-#pragma warning disable MA0016 // Prefer return collection abstraction instead of implementation
-#pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
-
-	// Calls to any of these methods should be replaced by native methods/properties.
-	public static void AddRange<T>(this List<T> list, params T[] values)
-	{
-		ArgumentNullException.ThrowIfNull(list);
-		ArgumentNullException.ThrowIfNull(values);
-		list.AddRange(values);
-	}
-
-	public static IReadOnlyList<T> AsReadOnlyList<T>(this List<T>? list) => list?.AsReadOnly() ?? Array.Empty<T>() as IReadOnlyList<T>;
-
-#pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
-#pragma warning restore MA0016 // Prefer return collection abstraction instead of implementation
-#pragma warning restore IDE0079 // Remove unnecessary suppression
-#endif
 	#endregion
 
 	#region Private Methods
