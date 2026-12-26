@@ -34,11 +34,11 @@ public sealed class CsvRow : IReadOnlyList<string>, IDataRecord
 	#region Public Properties
 
 	/// <summary>Gets the number of fields in the row.</summary>
-	/// <remarks>This is an alias of <see cref="FieldCount"/> kept both for backwards compatibility and because it's the more intuitive name given how many other interfaces use it.</remarks>
-	public int Count => this.FieldCount;
+	public int Count => this.fields.Count;
 
 	/// <summary>Gets the number of fields in the row.</summary>
-	public int FieldCount => this.fields.Count;
+	/// <remarks>This is an alias of <see cref="Count"/>. Both are needed to fulfil the two different interfaces.</remarks>
+	int IDataRecord.FieldCount => this.Count;
 	#endregion
 
 	#region Public Indexers
