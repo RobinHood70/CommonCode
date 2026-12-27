@@ -135,8 +135,17 @@
   <data name="InvalidBase64" xml:space="preserve">
     <value>Text is not valid Base64.</value>
   </data>
+  <data name="InvalidConfiguration" xml:space="preserve">
+    <value>Invalid configuration: EscapeCharacter, FieldSeparator, and TextDelimiter must all be different values.</value>
+  </data>
   <data name="InvalidFourCC" xml:space="preserve">
     <value>The four-character code is not four characters.</value>
+  </data>
+  <data name="NoEscape" xml:space="preserve">
+    <value>Having EscapeCharacter and TextDelimiter both null while DoubleUpDelimiters is false gives no way to escape some characters that need it.</value>
+  </data>
+  <data name="NoNewLines" xml:space="preserve">
+    <value>EscapeCharacter, FieldDelimiter, and TextDelimiter must not contain new line characters.</value>
   </data>
   <data name="NoNodeList" xml:space="preserve">
     <value>The LinkedListNode specified does not belong to a list.</value>

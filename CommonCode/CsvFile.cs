@@ -1,12 +1,14 @@
 ﻿namespace RobinHood70.CommonCode;
 
 using System;
+using System.Buffers;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using RobinHood70.CommonCode.Properties;
 
 // TODO: Implement IDataReader
 
@@ -14,10 +16,17 @@ using System.Text;
 /// <remarks>This class is primarily designed to handle entire files at once. <see cref="TextReader"/>- and <see cref="TextWriter"/>-based methods are also available to support streaming and the like.</remarks>
 public sealed class CsvFile : IReadOnlyList<CsvRow>
 {
+	#region Static Fields
+	private static readonly char[] NewLines = { '\n', '\r', '\u2028', '\u2029' };
+	#endregion
+
 	#region Fields
 	private readonly List<string> header = [];
 	private readonly Dictionary<string, int> nameMap;
 	private readonly List<CsvRow> rows = [];
+	#endregion
+
+	#region Constructors
 
 	/// <summary>Initializes a new instance of the <see cref="CsvFile"/> class.</summary>
 	/// <param name="fullPath">The full path of the file.</param>
@@ -61,34 +70,43 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 	public bool DoubleUpDelimiters { get; init; } = true;
 
 	/// <summary>Gets the file encoding.</summary>
-	/// <remarks>Currently, this can be specified either in the constructor or in the Load method; in future, it will only be available in the constructor.</remarks>
 	public Encoding Encoding { get; init; } = Encoding.UTF8;
 
 	/// <summary>Gets the text to emit if a field is present but is an empty string.</summary>
 	/// <value>The text to use for empty fields.</value>
-	/// <remarks>If this field is null, empty fields will be treated the same as null fields. If it's an empty string, two field delimiters will be emitted with nothing between them. For any other value, that value will be emitted, with field delimiters emitted (or not) as normal.</remarks>
-	public string EmptyFieldText { get; init; } = string.Empty;
+	public string? EmptyFieldText { get; init; } = string.Empty;
 
 	/// <summary>Gets the escape character.</summary>
 	/// <value>The escape character.</value>
-	public char? EscapeCharacter { get; init; }
+	public char? EscapeCharacter
+	{
+		get;
+		init => field = value.HasValue && !NewLines.Contains(value.Value)
+			? throw new ArgumentOutOfRangeException(Resources.NoNewLines)
+			: value;
+	}
 
 	/// <summary>Gets the field separator.</summary>
 	/// <value>The field separator. Defaults to a comma (<c>,</c>).</value>
-	public char FieldSeparator { get; init; } = ',';
+	public char FieldSeparator
+	{
+		get;
+		init => field = !NewLines.Contains(value)
+			? throw new ArgumentOutOfRangeException(Resources.NoNewLines)
+			: value;
+	} = ',';
 
 	/// <summary>Gets the full path to the file to load.</summary>
-	/// <remarks>Currently, this can be specified either in the constructor or in the Load method; in future, it will only be available in the constructor.</remarks>
 	public string FullPath { get; }
 
 	/// <summary>Gets a value indicating whether the text file contains a header or not.</summary>
 	public bool IncludeHeader { get; init; } = true;
 
 	/// <summary>Gets the header row.</summary>
-	/// <value>The header row. <see langword="null"/> if there is no header row (<c>HasHeader = false</c> or there are no rows in the file).</value>
+	/// <value>The header row, or an empty list if there is no current header row.</value>
 	public IReadOnlyList<string> Header => this.header;
 
-	/// <summary>Gets the map of field names to column indeces.</summary>
+	/// <summary>Gets the map of field names to column indices.</summary>
 	public IReadOnlyDictionary<string, int> NameMap => this.nameMap;
 
 	/// <summary>Gets the number of lines to skip if the file has rows before the header row or first line of data.</summary>
@@ -96,7 +114,13 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 
 	/// <summary>Gets the text delimiter.</summary>
 	/// <value>The text delimiter. Defaults to a double-quote (<c>"</c>).</value>
-	public char? TextDelimiter { get; init; } = '"';
+	public char? TextDelimiter
+	{
+		get;
+		init => field = value.HasValue && !NewLines.Contains(value.Value)
+			? throw new ArgumentOutOfRangeException(Resources.NoNewLines)
+			: value;
+	} = '"';
 
 	/// <summary>Gets a collection of values that count as <see langword="false"/> when evaluating booleans.</summary>
 	public ICollection<string> TreatAsFalse { get; } = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase) { "false" };
@@ -106,6 +130,10 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 
 	/// <summary>Gets a collection of values that count as <see langword="true"/> when evaluating booleans.</summary>
 	public ICollection<string> TreatAsTrue { get; } = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase) { "true" };
+	#endregion
+
+	#region Private Properties
+	private SearchValues<char> SpecialCharacters => field ??= this.CreateSpecialCharacters();
 	#endregion
 
 	#region Public Indexers
@@ -120,20 +148,14 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 	#region Public Methods
 
 	/// <summary>Adds the specified field values.</summary>
-	/// <param name="fields">The field values, converted to strings using the default ToString() method for the object.</param>
+	/// <param name="fields">The field values, converted to strings using <see cref="FormatProvider"/> when available.</param>
 	/// <returns>The CsvRow that was added.</returns>
 	public CsvRow Add(IEnumerable<object?> fields)
 	{
 		ArgumentNullException.ThrowIfNull(fields);
-		List<string> list = [];
-		foreach (var item in fields)
-		{
-			list.Add(item is null
-				? string.Empty
-				: item.ToString() ?? string.Empty);
-		}
-
-		return this.Add(list);
+		return this.Add(fields.Select(item => item is IFormattable formattable
+			? formattable.ToString(null, this.FormatProvider)
+			: item?.ToString() ?? string.Empty));
 	}
 
 	/// <summary>Adds the specified field values.</summary>
@@ -218,48 +240,26 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 	}
 
 	/// <summary>Reads a CSV file and stores it internally, clearing out any previously loaded information.</summary>
-	public void Load()
-	{
-		foreach (var row in this.ReadRows())
-		{
-			this.Add(row);
-		}
-	}
+	public void Load() => this.rows.AddRange(this.ReadRows());
 
 	/// <summary>Reads a single row from a <see cref="TextReader"/>.</summary>
 	/// <param name="reader">The <see cref="TextReader"/> to read from.</param>
-	/// <returns>A list of the field values as strings or null if the end of the file has been reached.</returns>
+	/// <returns>A list of the field values as strings or <see langword="null"/> if the end of the file has been reached.</returns>
 	public IReadOnlyList<string>? ReadFields(TextReader reader)
 	{
 		ArgumentNullException.ThrowIfNull(reader);
-		if (reader.Peek() == -1)
-		{
-			return null;
-		}
-
-		// Field length *should* normally be the same length as the header, if there is one.
-		var capacity = this.IncludeHeader
-			? this.header.Count
-			: 0;
-		var fields = new List<string>(capacity);
-		var endOfLine = false;
-		do
-		{
-			var value = this.ReadField(reader, ref endOfLine);
-			fields.Add(value);
-		}
-		while (!endOfLine);
-
-		return fields;
+		this.ValidateConfiguration();
+		return this.ReadFields(reader, new StringBuilder());
 	}
 
 	/// <summary>Reads a single row from a <see cref="TextReader"/>.</summary>
 	/// <param name="reader">The <see cref="TextReader"/> to read from.</param>
-	/// <returns>A <see cref="CsvRow"/> with the field values or null if the end of the file has been reached. If names are provided but not enough fields are present to match the name count, the row will be padded with empty strings.</returns>
+	/// <returns>A <see cref="CsvRow"/> with the field values or <see langword="null"/> if the end of the file has been reached. If names are provided but not enough fields are present to match the name count, the row will be padded with empty strings.</returns>
 	public CsvRow? ReadRow(TextReader reader)
 	{
 		ArgumentNullException.ThrowIfNull(reader);
-		var fields = this.ReadFields(reader);
+		this.ValidateConfiguration();
+		var fields = this.ReadFields(reader, new StringBuilder());
 		return fields is null
 			? null
 			: new CsvRow(this, fields);
@@ -269,6 +269,8 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 	/// <returns>The <see cref="CsvRow"/>s from the file.</returns>
 	public IEnumerable<CsvRow> ReadRows()
 	{
+		this.ValidateConfiguration();
+
 		this.Clear(true);
 		using StreamReader reader = new(this.FullPath, this.Encoding);
 		for (var i = 0; i < this.SkipLines; i++)
@@ -276,9 +278,10 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 			reader.ReadLine();
 		}
 
+		StringBuilder fieldBuffer = new();
 		if (this.IncludeHeader)
 		{
-			var headerFields = this.ReadFields(reader);
+			var headerFields = this.ReadFields(reader, fieldBuffer);
 			if (headerFields is null)
 			{
 				yield break;
@@ -287,11 +290,11 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 			this.AddHeader(headerFields);
 		}
 
-		var row = this.ReadRow(reader);
-		while (row is not null)
+		var fields = this.ReadFields(reader, fieldBuffer);
+		while (fields is not null)
 		{
-			yield return row;
-			row = this.ReadRow(reader);
+			yield return new CsvRow(this, fields);
+			fields = this.ReadFields(reader, fieldBuffer);
 		}
 	}
 
@@ -312,7 +315,7 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 	/// <summary>Removes a row based on an exact value match.</summary>
 	/// <param name="values">The values to match.</param>
 	/// <param name="removeCount">The maximum number of rows to remove. Use -1 to remove all matching rows.</param>
-	/// <returns>True if one or more rows were removed.</returns>
+	/// <returns><see langword="true"/> if one or more rows were removed.</returns>
 	public bool RemoveByValue(IEnumerable<string> values, int removeCount = -1)
 	{
 		ArgumentNullException.ThrowIfNull(values);
@@ -321,28 +324,23 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 			return false;
 		}
 
-		var valueList = new List<string>();
-		if (this.AutoTrim)
+		var targetValues = new List<string>(values);
+		for (var i = 0; i < targetValues.Count; i++)
 		{
-			foreach (var value in values)
-			{
-				valueList.Add(value.Trim());
-			}
-		}
-		else
-		{
-			valueList.AddRange(values);
+			targetValues[i] = this.AutoTrim
+				? targetValues[i]?.Trim() ?? string.Empty
+				: targetValues[i] ?? string.Empty;
 		}
 
 		var retval = false;
 		var index = 0;
-		while (index < this.Count)
+		while (index < this.rows.Count)
 		{
-			var row = this[index];
-			if (valueList.SequenceEqual(row, StringComparer.Ordinal))
+			var row = this.rows[index];
+			if (targetValues.SequenceEqual(row, StringComparer.Ordinal))
 			{
 				retval = true;
-				this.RemoveAt(index);
+				this.rows.RemoveAt(index);
 				if (removeCount > 0 && --removeCount == 0)
 				{
 					break;
@@ -357,19 +355,11 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 		return retval;
 	}
 
-	/// <summary>Saves a CSV file to the specified file with UTF-8 encoding.</summary>
-	public void Save()
-	{
-		using FileStream fileStream = new(this.FullPath, FileMode.Create, FileAccess.Write, FileShare.None);
-		using StreamWriter writeStream = new(fileStream, this.Encoding);
-		this.WriteText(writeStream);
-	}
-
-	/// <summary>Updates the name of a single column in the header.</summary>
+	/// <summary>Renames a single column in the header.</summary>
 	/// <param name="oldName">The previous name of the column.</param>
 	/// <param name="newName">The current name of the column.</param>
 	/// <returns><see langword="true"/> if the request column name was updated; <see langword="false"/> if the column was not found.</returns>
-	public bool UpdateColumnName(string oldName, string newName)
+	public bool RenameColumn(string oldName, string newName)
 	{
 		ArgumentNullException.ThrowIfNull(oldName);
 		ArgumentNullException.ThrowIfNull(newName);
@@ -395,6 +385,14 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 		return true;
 	}
 
+	/// <summary>Saves a CSV file to the specified file with the configured encoding.</summary>
+	public void Save()
+	{
+		using FileStream fileStream = new(this.FullPath, FileMode.Create, FileAccess.Write, FileShare.None);
+		using StreamWriter writeStream = new(fileStream, this.Encoding);
+		this.WriteText(writeStream);
+	}
+
 	/// <summary>Resets all TreatAs collections to their default values.</summary>
 	public void UseDefaultTreatAs()
 	{
@@ -405,13 +403,13 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 		this.TreatAsTrue.Add("true");
 	}
 
-	/// <summary>Resets <see cref="TreatAsFalse"/> and <see cref="TreatAsTrue"/> to match PHP's filter_var() function. Specifically, in addition to the standard boolean "true/"false" values, "1", "on", and "yes" will be treated as true and "0", "off", "no", <see cref="string.Empty"/>, and <see langword="null"/> will be treated as false.</summary>
+	/// <summary>Resets <see cref="TreatAsFalse"/> and <see cref="TreatAsTrue"/> to match PHP's filter_var() function. Specifically, in addition to the standard boolean "true"/"false" values, "1", "on", and "yes" will be treated as true and "0", "off", "no", <see cref="string.Empty"/>, and <see langword="null"/> will be treated as false.</summary>
 	public void UsePhpBooleans()
 	{
 		this.TreatAsFalse.Clear();
 		this.TreatAsTrue.Clear();
-		this.TreatAsFalse.AddRange("0", "off", "no", string.Empty);
-		this.TreatAsTrue.AddRange("1", "on", "yes");
+		this.TreatAsFalse.AddRange("false", "0", "off", "no", string.Empty);
+		this.TreatAsTrue.AddRange("true", "1", "on", "yes");
 	}
 
 	/// <summary>Writes a row to the specified <see cref="TextWriter"/> derivative.</summary>
@@ -421,7 +419,28 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 	{
 		ArgumentNullException.ThrowIfNull(writer);
 		ArgumentNullException.ThrowIfNull(row);
-		this.InternalWriteRow(writer, row, 0, this.GetSpecialCharacters());
+		this.ValidateConfiguration();
+		this.InternalWriteRow(writer, row, 0);
+	}
+
+	/// <summary>Writes a row to the specified <see cref="TextWriter"/> derivative.</summary>
+	/// <param name="writer">The <see cref="TextWriter"/> derivative to write to.</param>
+	/// <param name="row">The values for the row.</param>
+	public void WriteRow(TextWriter writer, params ReadOnlySpan<string> row)
+	{
+		ArgumentNullException.ThrowIfNull(writer);
+		this.ValidateConfiguration();
+		for (var i = 0; i < row.Length; i++)
+		{
+			if (i > 0)
+			{
+				writer.Write(this.FieldSeparator);
+			}
+
+			this.WriteField(writer, row[i]);
+		}
+
+		writer.WriteLine();
 	}
 
 	/// <summary>Writes the file to the specified <see cref="TextWriter"/> derivative.</summary>
@@ -430,19 +449,19 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 	{
 		// We're allowing rows to be ragged internally, so figure out the highest column count and use that. If a header is specified, that always takes priority. Count could, of course, just be assumed from the first row, but even in a large list, the scan is very quick, so there's no reason not to.
 		ArgumentNullException.ThrowIfNull(writer);
-		var specialChars = this.GetSpecialCharacters();
-		var columnCount = this.Count > 0
-			? this.Max(row => row.Count)
+		this.ValidateConfiguration();
+		var columnCount = this.rows.Count > 0
+			? this.rows.Max(row => row.Count)
 			: 0;
-		if (this.IncludeHeader && this.Header.Count != 0)
+		if (this.IncludeHeader && this.header.Count != 0)
 		{
-			columnCount = Math.Max(columnCount, this.Header.Count);
-			this.InternalWriteRow(writer, this.Header, columnCount, specialChars);
+			columnCount = Math.Max(columnCount, this.header.Count);
+			this.InternalWriteRow(writer, this.header, columnCount);
 		}
 
-		foreach (var row in this)
+		foreach (var row in this.rows)
 		{
-			this.InternalWriteRow(writer, row, columnCount, specialChars);
+			this.InternalWriteRow(writer, row, columnCount);
 		}
 	}
 	#endregion
@@ -452,70 +471,69 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 	#endregion
 
 	#region Private Static Methods
-	private static bool HasLeadingOrTrailingWhitespace(string value) =>
+	private static bool HasLeadingOrTrailingWhitespace(ReadOnlySpan<char> value) =>
 		value.Length > 0 && (char.IsWhiteSpace(value[0]) || char.IsWhiteSpace(value[^1]));
 	#endregion
 
 	#region Private Methods
-	private char[] GetSpecialCharacters()
+	private SearchValues<char> CreateSpecialCharacters()
 	{
-		List<char> specialList = ['\n', '\r', '\u2028', '\u2029', this.FieldSeparator];
+		Span<char> chars = stackalloc char[7];
+		chars[0] = '\n';
+		chars[1] = '\r';
+		chars[2] = '\u2028';
+		chars[3] = '\u2029';
+		chars[4] = this.FieldSeparator;
+		var length = 5;
+
 		if (this.EscapeCharacter.HasValue)
 		{
-			specialList.Add(this.EscapeCharacter.Value);
+			chars[length++] = this.EscapeCharacter.Value;
 		}
 
 		if (this.TextDelimiter.HasValue)
 		{
-			specialList.Add(this.TextDelimiter.Value);
+			chars[length++] = this.TextDelimiter.Value;
 		}
 
-		return [.. specialList];
+		return SearchValues.Create(chars[..length]);
 	}
 
-	private void InternalWriteRow(TextWriter textWriter, IEnumerable<string?> row, int columnCount, char[] specialChars)
+	private void InternalWriteRow(TextWriter textWriter, IEnumerable<string> row, int columnCount)
 	{
-		var fields = new List<string?>(columnCount == 0
-			? row
-			: row.Take(columnCount));
-		if (fields.Count < columnCount)
+		var written = 0;
+		foreach (var field in row)
 		{
-			fields.AddRange(Enumerable.Repeat(string.Empty, columnCount - fields.Count));
-		}
+			if (columnCount > 0 && written >= columnCount)
+			{
+				break;
+			}
 
-		var first = true;
-		foreach (var field in fields)
-		{
-			if (!first)
+			if (written > 0)
 			{
 				textWriter.Write(this.FieldSeparator);
 			}
 
-			first = false;
+			this.WriteField(textWriter, field);
+			written++;
+		}
 
-			var value = field switch
+		for (; written < columnCount; written++)
+		{
+			if (written > 0)
 			{
-				null => string.Empty,
-				{ Length: 0 } => this.EmptyFieldText ?? string.Empty,
-				_ => field
-			};
-
-			if (this.AlwaysDelimitFields ||
-				HasLeadingOrTrailingWhitespace(value) ||
-				value.IndexOfAny(specialChars) >= 0)
-			{
-				value = this.RewriteField(value);
+				textWriter.Write(this.FieldSeparator);
 			}
 
-			textWriter.Write(value);
+			this.WriteField(textWriter, string.Empty);
 		}
 
 		textWriter.WriteLine();
 	}
 
-	private string ReadField(TextReader reader, ref bool endOfLine)
+	private string ReadField(TextReader reader, StringBuilder field, ref bool endOfLine)
 	{
-		StringBuilder field = new();
+		field.Clear();
 		var insideDelims = false;
 		var outsideValue = true;
 		var endOfField = false;
@@ -555,7 +573,7 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 
 					break;
 				case var _ when character == this.TextDelimiter:
-					if (!outsideValue && this.DoubleUpDelimiters && reader.Peek() == this.TextDelimiter)
+					if (insideDelims && this.DoubleUpDelimiters && reader.Peek() == this.TextDelimiter)
 					{
 						_ = reader.Read();
 						field.Append(this.TextDelimiter.Value);
@@ -619,66 +637,147 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 		return field.ToString();
 	}
 
-	private string RewriteField(string field)
+	private List<string>? ReadFields(TextReader reader, StringBuilder fieldBuffer)
 	{
-		StringBuilder sb = new();
-		if (this.TextDelimiter.HasValue)
+		if (reader.Peek() == -1)
 		{
-			var delim = this.TextDelimiter.Value;
-			sb.Append(delim);
-			foreach (var character in field)
+			return null;
+		}
+
+		// Field length *should* normally be the same length as the header, if there is one.
+		var capacity = this.IncludeHeader
+			? this.header.Count
+			: 0;
+		var fields = new List<string>(capacity);
+		var endOfLine = false;
+		do
+		{
+			var value = this.ReadField(reader, fieldBuffer, ref endOfLine);
+			fields.Add(value);
+		}
+		while (!endOfLine);
+
+		return fields;
+	}
+
+	private void ValidateConfiguration()
+	{
+		if (this.EscapeCharacter == this.FieldSeparator ||
+			this.EscapeCharacter == this.TextDelimiter ||
+			this.FieldSeparator == this.TextDelimiter)
+		{
+			throw new InvalidOperationException(Resources.InvalidConfiguration);
+		}
+
+		if (this.EscapeCharacter is null &&
+			this.TextDelimiter.HasValue &&
+			!this.DoubleUpDelimiters)
+		{
+			throw new InvalidOperationException(Resources.NoEscape);
+		}
+	}
+
+	private void WriteEscapedField(TextWriter textWriter, ReadOnlySpan<char> field)
+	{
+		var specialChars = this.SpecialCharacters;
+		if (this.TextDelimiter is { } delim)
+		{
+			textWriter.Write(delim);
+			while (!field.IsEmpty)
 			{
+				var nextSpecial = field.IndexOfAny(specialChars);
+				if (nextSpecial < 0)
+				{
+					textWriter.Write(field);
+					break;
+				}
+
+				if (nextSpecial > 0)
+				{
+					textWriter.Write(field[..nextSpecial]);
+				}
+
+				var character = field[nextSpecial];
 				if (character == delim)
 				{
 					if (this.DoubleUpDelimiters)
 					{
-						sb.Append(delim, 2);
+						textWriter.Write(delim);
+						textWriter.Write(delim);
 					}
 					else
 					{
-						if (this.EscapeCharacter.HasValue)
+						if (this.EscapeCharacter is { } escape)
 						{
-							sb.Append(this.EscapeCharacter.Value);
+							textWriter.Write(escape);
 						}
 
-						sb.Append(delim);
+						textWriter.Write(delim);
 					}
 				}
 				else if (character == this.EscapeCharacter)
 				{
-					sb.Append(this.EscapeCharacter.Value, 2);
+					textWriter.Write(character);
+					textWriter.Write(character);
 				}
 				else
 				{
-					sb.Append(character);
+					textWriter.Write(character);
 				}
+
+				field = field[(nextSpecial + 1)..];
 			}
 
-			sb.Append(delim);
+			textWriter.Write(delim);
 		}
 		else
 		{
-			foreach (var character in field)
+			while (!field.IsEmpty)
 			{
-				if (character == this.EscapeCharacter ||
-					character == this.FieldSeparator ||
-					character is '\n' or '\r' or '\u2028' or '\u2029')
+				var nextSpecial = field.IndexOfAny(specialChars);
+				if (nextSpecial < 0)
 				{
-					if (this.EscapeCharacter.HasValue)
-					{
-						sb.Append(this.EscapeCharacter.Value);
-					}
+					textWriter.Write(field);
+					break;
+				}
 
-					sb.Append(character);
-				}
-				else
+				if (nextSpecial > 0)
 				{
-					sb.Append(character);
+					textWriter.Write(field[..nextSpecial]);
 				}
+
+				var character = field[nextSpecial];
+				if (this.EscapeCharacter is { } escape)
+				{
+					textWriter.Write(escape);
+				}
+
+				textWriter.Write(character);
+				field = field[(nextSpecial + 1)..];
 			}
 		}
+	}
 
-		return sb.ToString();
+	private void WriteField(TextWriter textWriter, string? field)
+	{
+		var value = field switch
+		{
+			null => string.Empty,
+			{ Length: 0 } => this.EmptyFieldText ?? string.Empty,
+			_ => field
+		};
+
+		var span = value.AsSpan();
+		if (this.AlwaysDelimitFields ||
+			HasLeadingOrTrailingWhitespace(span) ||
+			span.ContainsAny(this.SpecialCharacters))
+		{
+			this.WriteEscapedField(textWriter, span);
+		}
+		else
+		{
+			textWriter.Write(value);
+		}
 	}
 	#endregion
 }

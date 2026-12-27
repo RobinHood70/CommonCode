@@ -115,11 +115,38 @@ namespace RobinHood70.CommonCode.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Invalid configuration: EscapeCharacter, FieldSeparator, and TextDelimiter must all be different values..
+        /// </summary>
+        internal static string InvalidConfiguration {
+            get {
+                return ResourceManager.GetString("InvalidConfiguration", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The four-character code is not four characters..
         /// </summary>
         internal static string InvalidFourCC {
             get {
                 return ResourceManager.GetString("InvalidFourCC", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Having EscapeCharacter and TextDelimiter both null while DoubleUpDelimiters is false gives no way to escape some characters that need it..
+        /// </summary>
+        internal static string NoEscape {
+            get {
+                return ResourceManager.GetString("NoEscape", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to EscapeCharacter, FieldDelimiter, and TextDelimiter must not contain new line characters..
+        /// </summary>
+        internal static string NoNewLines {
+            get {
+                return ResourceManager.GetString("NoNewLines", resourceCulture);
             }
         }
         
