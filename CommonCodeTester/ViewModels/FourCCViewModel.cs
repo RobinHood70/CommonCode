@@ -1,4 +1,4 @@
-﻿namespace RobinHood70.CommonCodeTester.ViewModels;
+﻿namespace RobinHood70.CommonCodeUI.ViewModels;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using RobinHood70.CommonCode;

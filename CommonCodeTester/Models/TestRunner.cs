@@ -1,8 +1,8 @@
-﻿namespace RobinHood70.CommonCodeTester.Models;
+﻿namespace RobinHood70.CommonCodeUI.Models;
 
 using System.Diagnostics;
 using RobinHood70.CommonCode;
-using RobinHood70.CommonCodeTester.Views;
+using RobinHood70.CommonCodeUI.Views;
 
 public static class TestRunner
 {

@@ -1,9 +1,9 @@
-﻿namespace RobinHood70.CommonCodeTester.ViewModels;
+﻿namespace RobinHood70.CommonCodeUI.ViewModels;
 
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using RobinHood70.CommonCodeTester.Models;
+using RobinHood70.CommonCodeUI.Models;
 
 public class MainViewModel : ObservableRecipient
 {

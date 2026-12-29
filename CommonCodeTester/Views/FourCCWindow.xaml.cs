@@ -1,4 +1,4 @@
-﻿namespace RobinHood70.CommonCodeTester.Views;
+﻿namespace RobinHood70.CommonCodeUI.Views;
 
 using System.Windows;
 
