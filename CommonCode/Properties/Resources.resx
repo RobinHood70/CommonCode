@@ -126,6 +126,9 @@
   <data name="CollectionEmpty" xml:space="preserve">
     <value>The collection {0} must contain values; it cannot be null or empty.</value>
   </data>
+  <data name="DuplicateFieldName" xml:space="preserve">
+    <value>The header contains more than one field with the name {0}.</value>
+  </data>
   <data name="FieldNotFound" xml:space="preserve">
     <value>Field name '{0}' was not found.</value>
   </data>

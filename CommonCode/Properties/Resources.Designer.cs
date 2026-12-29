@@ -88,6 +88,15 @@ namespace RobinHood70.CommonCode.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The header contains more than one field with the name {0}..
+        /// </summary>
+        internal static string DuplicateFieldName {
+            get {
+                return ResourceManager.GetString("DuplicateFieldName", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Field name &apos;{0}&apos; was not found..
         /// </summary>
         internal static string FieldNotFound {
