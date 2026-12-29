@@ -115,7 +115,7 @@ namespace RobinHood70.CommonCode.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid configuration: EscapeCharacter, FieldSeparator, and TextDelimiter must all be different values..
+        ///   Looks up a localized string similar to Invalid configuration: CommentMarker, EscapeCharacter, FieldSeparator, and TextDelimiter must all be different values..
         /// </summary>
         internal static string InvalidConfiguration {
             get {
@@ -133,7 +133,7 @@ namespace RobinHood70.CommonCode.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Having EscapeCharacter and TextDelimiter both null while DoubleUpDelimiters is false gives no way to escape some characters that need it..
+        ///   Looks up a localized string similar to If EscapeCharacter is null, TextDelimiter not null, and DoubleUpDelimiters is false, there&apos;s no way to escape some characters that may need it. Change one of these properties..
         /// </summary>
         internal static string NoEscape {
             get {
@@ -142,7 +142,7 @@ namespace RobinHood70.CommonCode.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to EscapeCharacter, FieldDelimiter, and TextDelimiter must not contain new line characters..
+        ///   Looks up a localized string similar to CommentMarker, EscapeCharacter, FieldDelimiter, and TextDelimiter must not contain new line characters..
         /// </summary>
         internal static string NoNewLines {
             get {
