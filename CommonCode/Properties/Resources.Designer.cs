@@ -88,11 +88,11 @@ namespace RobinHood70.CommonCode.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Column &apos;{0}&apos; was not found..
+        ///   Looks up a localized string similar to Field name &apos;{0}&apos; was not found..
         /// </summary>
-        internal static string ColumnNotFound {
+        internal static string FieldNotFound {
             get {
-                return ResourceManager.GetString("ColumnNotFound", resourceCulture);
+                return ResourceManager.GetString("FieldNotFound", resourceCulture);
             }
         }
         

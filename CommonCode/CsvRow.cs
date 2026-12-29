@@ -242,7 +242,7 @@ public sealed class CsvRow : IReadOnlyList<string>, IDataRecord
 	/// <inheritdoc/>
 	public int GetOrdinal(string name) => this.reader.NameMap.TryGetValue(name, out var index)
 		? index
-		: throw new IndexOutOfRangeException(Globals.CurrentCulture(Resources.ColumnNotFound, name));
+		: throw new IndexOutOfRangeException(Globals.CurrentCulture(Resources.FieldNotFound, name));
 #pragma warning restore CA2201, MA0012, S112
 
 	/// <inheritdoc/>
