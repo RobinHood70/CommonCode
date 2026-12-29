@@ -82,12 +82,12 @@ public sealed class CsvRow : IReadOnlyList<string>, IDataRecord
 	public bool GetBoolean(int i)
 	{
 		var field = this.GetValidatedField(i);
-		if (this.reader.TreatAsTrue.Contains(field))
+		if (this.reader.Options.TreatAsTrue.Contains(field))
 		{
 			return true;
 		}
 
-		if (this.reader.TreatAsFalse.Contains(field))
+		if (this.reader.Options.TreatAsFalse.Contains(field))
 		{
 			return false;
 		}
@@ -186,7 +186,7 @@ public sealed class CsvRow : IReadOnlyList<string>, IDataRecord
 	}
 
 	/// <inheritdoc/>
-	public DateTime GetDateTime(int i) => DateTime.TryParse(this.GetValidatedField(i), this.reader.FormatProvider, out var retval)
+	public DateTime GetDateTime(int i) => DateTime.TryParse(this.GetValidatedField(i), this.reader.Options.FormatProvider, out var retval)
 		? retval
 		: throw new InvalidCastException();
 
@@ -234,7 +234,7 @@ public sealed class CsvRow : IReadOnlyList<string>, IDataRecord
 		ArgumentOutOfRangeException.ThrowIfNegative(i);
 		ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(i, this.fields.Count);
 		return this.reader.Header is null || i >= this.reader.Header.Count
-			? "Column" + i.ToString(this.reader.FormatProvider)
+			? "Column" + i.ToString(this.reader.Options.FormatProvider)
 			: this.reader.Header[i];
 	}
 
@@ -268,7 +268,7 @@ public sealed class CsvRow : IReadOnlyList<string>, IDataRecord
 	}
 
 	/// <inheritdoc/>
-	public bool IsDBNull(int i) => this.reader.TreatAsNull.Contains(this.fields[i]);
+	public bool IsDBNull(int i) => this.reader.Options.TreatAsNull.Contains(this.fields[i]);
 
 	/// <summary>Returns a dictionary that maps field names to their corresponding values.</summary>
 	/// <returns>An <see cref="IReadOnlyDictionary{TKey, TValue}"/> containing the field names as keys and their associated values as strings.</returns>
@@ -303,14 +303,14 @@ public sealed class CsvRow : IReadOnlyList<string>, IDataRecord
 	private string GetValidatedField(int i)
 	{
 		var field = this.fields[i];
-		return this.reader.TreatAsNull.Contains(field)
+		return this.reader.Options.TreatAsNull.Contains(field)
 			? throw new InvalidCastException()
 			: field;
 	}
 
 	private T ParseField<T>(int i)
 		where T : struct, ISpanParsable<T> =>
-		T.TryParse(this.GetValidatedField(i), this.reader.FormatProvider, out var retval)
+		T.TryParse(this.GetValidatedField(i), this.reader.Options.FormatProvider, out var retval)
 			? retval
 			: throw new InvalidCastException();
 	#endregion
