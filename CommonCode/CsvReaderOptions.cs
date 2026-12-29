@@ -121,15 +121,7 @@ public class CsvReaderOptions
 			}
 		}
 
-		if (this.EscapeCharacter is null)
-		{
-			if (this.TextDelimiter.HasValue &&
-			!this.DoubleUpDelimiters)
-			{
-				throw new InvalidOperationException(Resources.NoEscape);
-			}
-		}
-		else
+		if (this.EscapeCharacter.HasValue)
 		{
 			var check = this.EscapeCharacter.Value;
 			if (this.NewLines.Contains(check))
@@ -143,13 +135,26 @@ public class CsvReaderOptions
 				throw new InvalidOperationException(Resources.InvalidConfiguration);
 			}
 		}
+		else
+		{
+			if (this.TextDelimiter.HasValue &&
+			!this.DoubleUpDelimiters)
+			{
+				throw new InvalidOperationException(Resources.NoEscape);
+			}
+		}
+
+		if (this.NewLines.Contains(this.FieldSeparator))
+		{
+			throw new InvalidOperationException(Resources.NoNewLines);
+		}
 
 		if (this.FieldSeparator == this.TextDelimiter)
 		{
 			throw new InvalidOperationException(Resources.InvalidConfiguration);
 		}
 
-		if (this.NewLines.Contains(this.FieldSeparator))
+		if (this.TextDelimiter.HasValue && this.NewLines.Contains(this.TextDelimiter.Value))
 		{
 			throw new InvalidOperationException(Resources.NoNewLines);
 		}
