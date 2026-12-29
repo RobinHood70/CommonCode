@@ -38,7 +38,7 @@ public class CsvReaderOptions
 
 	/// <summary>Gets the field separator.</summary>
 	/// <value>The field separator. Defaults to a comma (<c>,</c>).</value>
-	public char FieldSeparator { get; init; }
+	public char FieldSeparator { get; init; } = ',';
 
 	/// <summary>Gets the format provider to use for numbers and dates.</summary>
 	public IFormatProvider FormatProvider { get; init; } = CultureInfo.InvariantCulture;
@@ -66,7 +66,7 @@ public class CsvReaderOptions
 
 	/// <summary>Gets the text delimiter.</summary>
 	/// <value>The text delimiter. Defaults to a double-quote (<c>"</c>).</value>
-	public char? TextDelimiter { get; init; }
+	public char? TextDelimiter { get; init; } = '"';
 
 	/// <summary>Gets a collection of values that count as <see langword="false"/> when evaluating booleans.</summary>
 	public ICollection<string> TreatAsFalse { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "false" };
