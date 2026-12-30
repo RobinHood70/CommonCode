@@ -31,7 +31,7 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 	/// <summary>Initializes a new instance of the <see cref="CsvFile"/> class.</summary>
 	/// <param name="fullPath">The full path of the file.</param>
 	/// <param name="options">The configuration options that control how the file is read.</param>
-	public CsvFile(string fullPath, CsvReaderOptions? options)
+	public CsvFile(string fullPath, CsvOptions? options)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(fullPath);
 		options ??= new();
@@ -66,7 +66,7 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 	public IReadOnlyDictionary<string, int> NameMap => this.nameMap;
 
 	/// <summary>Gets the configuration options that control how the file is read.</summary>
-	public CsvReaderOptions Options { get; }
+	public CsvOptions Options { get; }
 	#endregion
 
 	#region Private Properties
@@ -85,7 +85,7 @@ public sealed class CsvFile : IReadOnlyList<CsvRow>
 	#region Public Methods
 
 	/// <summary>Adds the specified field values.</summary>
-	/// <param name="fields">The field values, converted to strings using <see cref="CsvReaderOptions.FormatProvider">Options.FormatProvider</see> when available.</param>
+	/// <param name="fields">The field values, converted to strings using <see cref="CsvOptions.FormatProvider">Options.FormatProvider</see> when available.</param>
 	/// <returns>The CsvRow that was added.</returns>
 	public CsvRow Add(IEnumerable<object?> fields)
 	{

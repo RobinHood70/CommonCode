@@ -29,14 +29,14 @@ public class CsvDataReader : IDataReader
 	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
 	/// <param name="fileName">The file to read.</param>
 	public CsvDataReader(string fileName)
-		: this(fileName, new CsvReaderOptions())
+		: this(fileName, new CsvOptions())
 	{
 	}
 
 	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
 	/// <param name="fileName">The file to read.</param>
 	/// <param name="options">The configuration options that control how the CSV is interpreted.</param>
-	public CsvDataReader(string fileName, CsvReaderOptions options)
+	public CsvDataReader(string fileName, CsvOptions options)
 		: this(fileName, CreateFileReader(fileName, options), options)
 	{
 	}
@@ -44,14 +44,14 @@ public class CsvDataReader : IDataReader
 	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
 	/// <param name="stream">The <see cref="Stream"/> to read.</param>
 	public CsvDataReader(Stream stream)
-		: this(stream, new CsvReaderOptions())
+		: this(stream, new CsvOptions())
 	{
 	}
 
 	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
 	/// <param name="stream">The <see cref="Stream"/> to read.</param>
 	/// <param name="options">The configuration options that control how the CSV is interpreted.</param>
-	public CsvDataReader(Stream stream, CsvReaderOptions options)
+	public CsvDataReader(Stream stream, CsvOptions options)
 		: this(string.Empty, CreateStreamReader(stream, options), options)
 	{
 	}
@@ -59,19 +59,19 @@ public class CsvDataReader : IDataReader
 	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
 	/// <param name="reader">The <see cref="TextReader"/> to read.</param>
 	public CsvDataReader(TextReader reader)
-		: this(string.Empty, reader, new CsvReaderOptions())
+		: this(string.Empty, reader, new CsvOptions())
 	{
 	}
 
 	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
 	/// <param name="reader">The <see cref="TextReader"/> to read.</param>
 	/// <param name="options">The configuration options that control how the CSV is interpreted.</param>
-	public CsvDataReader(TextReader reader, CsvReaderOptions options)
+	public CsvDataReader(TextReader reader, CsvOptions options)
 		: this(string.Empty, reader, options)
 	{
 	}
 
-	private CsvDataReader(string fileName, TextReader reader, CsvReaderOptions options)
+	private CsvDataReader(string fileName, TextReader reader, CsvOptions options)
 	{
 		ArgumentNullException.ThrowIfNull(reader);
 		ArgumentNullException.ThrowIfNull(options);
@@ -102,7 +102,7 @@ public class CsvDataReader : IDataReader
 	public IReadOnlyDictionary<string, int> NameMap => this.nameMap;
 
 	/// <summary>Gets the configuration options that control how the file is read.</summary>
-	public CsvReaderOptions Options { get; }
+	public CsvOptions Options { get; }
 	#endregion
 
 	#region IDataReader-Exclusive Properties
@@ -144,13 +144,13 @@ public class CsvDataReader : IDataReader
 	/// <summary>Creates a new <see cref="CsvDataReader"/> using the provided text.</summary>
 	/// <param name="csv">The text to use.</param>
 	/// <returns>A new <see cref="CsvDataReader"/> to read through the text.</returns>
-	public static CsvDataReader FromText(string csv) => FromText(csv, new CsvReaderOptions());
+	public static CsvDataReader FromText(string csv) => FromText(csv, new CsvOptions());
 
 	/// <summary>Creates a new <see cref="CsvDataReader"/> using the provided text.</summary>
 	/// <param name="csv">The text to use.</param>
 	/// <param name="options">The CSV options.</param>
 	/// <returns>A new <see cref="CsvDataReader"/> to read through the text.</returns>
-	public static CsvDataReader FromText(string csv, CsvReaderOptions options)
+	public static CsvDataReader FromText(string csv, CsvOptions options)
 	{
 		ArgumentNullException.ThrowIfNull(csv);
 		ArgumentNullException.ThrowIfNull(options);
@@ -161,7 +161,7 @@ public class CsvDataReader : IDataReader
 
 	#region Public Methods
 
-	/// <summary>Allows the caller to alter the header names or set them for convenience if <see cref="CsvReaderOptions.HasHeaderRow"/> is <see langword="false"/>.</summary>
+	/// <summary>Allows the caller to alter the header names or set them for convenience if <see cref="CsvOptions.HasHeaderRow"/> is <see langword="false"/>.</summary>
 	/// <param name="header">The new header names.</param>
 	/// <exception cref="InvalidOperationException">Thrown when the list contains duplicate values.</exception>
 	/// <remarks>Any <see langword="null"/> values in the list will be converted to empty strings. Note these are also subject to exceptions caused by duplicate field names.</remarks>
@@ -493,7 +493,7 @@ public class CsvDataReader : IDataReader
 	#endregion
 
 	#region Private Static Methods
-	private static StreamReader CreateFileReader(string fileName, CsvReaderOptions options)
+	private static StreamReader CreateFileReader(string fileName, CsvOptions options)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
 		ArgumentNullException.ThrowIfNull(options);
@@ -514,7 +514,7 @@ public class CsvDataReader : IDataReader
 			options: sequentialReadOptions);
 	}
 
-	private static StreamReader CreateStreamReader(Stream stream, CsvReaderOptions options)
+	private static StreamReader CreateStreamReader(Stream stream, CsvOptions options)
 	{
 		ArgumentNullException.ThrowIfNull(stream);
 		ArgumentNullException.ThrowIfNull(options);

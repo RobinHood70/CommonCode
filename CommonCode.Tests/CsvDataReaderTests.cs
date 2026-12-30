@@ -25,7 +25,7 @@ public sealed class CsvDataReaderTests
 	[Fact]
 	public void Headerless_ThrowsBeforeRead_GeneratesColumnNamesAfterRead()
 	{
-		var options = new CsvReaderOptions { HasHeaderRow = false };
+		var options = new CsvOptions { HasHeaderRow = false };
 		using var reader = CsvDataReader.FromText("1,Alice", options);
 
 		Assert.Equal(0, reader.FieldCount);
@@ -71,7 +71,7 @@ public sealed class CsvDataReaderTests
 	[InlineData("  padded  ", "padded")]
 	public void Read_HandlesQuotesNewlinesAndTrimming(string csvField, string expected)
 	{
-		var options = new CsvReaderOptions { HasHeaderRow = false };
+		var options = new CsvOptions { HasHeaderRow = false };
 		using var reader = CsvDataReader.FromText(csvField, options);
 
 		Assert.True(reader.Read());
@@ -91,7 +91,7 @@ public sealed class CsvDataReaderTests
 
 			# Trailing comment
 			""";
-		var options = new CsvReaderOptions
+		var options = new CsvOptions
 		{
 			SkipLines = 1,
 			CommentMarker = '#',
@@ -111,7 +111,7 @@ public sealed class CsvDataReaderTests
 	[Fact]
 	public void Read_WithEscapeCharacter_ParsesEscapedDelimiters()
 	{
-		var options = new CsvReaderOptions
+		var options = new CsvOptions
 		{
 			HasHeaderRow = false,
 			DoubleUpDelimiters = false,
@@ -132,7 +132,7 @@ public sealed class CsvDataReaderTests
 	[Fact]
 	public void TreatAsNull_ReturnsDBNullInGetValueAndThrowsInTypedGetters()
 	{
-		var options = new CsvReaderOptions { HasHeaderRow = false };
+		var options = new CsvOptions { HasHeaderRow = false };
 		options.TreatAsNull.Add("NULL");
 		options.TreatAsNull.Add(string.Empty);
 
@@ -154,7 +154,7 @@ public sealed class CsvDataReaderTests
 	[Fact]
 	public void CultureAndPhpBooleans_ParseAsExpected()
 	{
-		var options = new CsvReaderOptions
+		var options = new CsvOptions
 		{
 			HasHeaderRow = false,
 			FormatProvider = CultureInfo.GetCultureInfo("de-DE")
@@ -208,7 +208,7 @@ public sealed class CsvDataReaderTests
 	{
 		byte[] original = [10, 20, 30, 40, 50];
 		var base64 = Convert.ToBase64String(original);
-		using var reader = CsvDataReader.FromText(base64, new CsvReaderOptions { HasHeaderRow = false });
+		using var reader = CsvDataReader.FromText(base64, new CsvOptions { HasHeaderRow = false });
 
 		Assert.True(reader.Read());
 		Assert.Equal(5, reader.GetBytes(0, 0, null, 0, 0));
@@ -222,7 +222,7 @@ public sealed class CsvDataReaderTests
 	[Fact]
 	public void GetBytes_InvalidBase64_ThrowsInvalidCastException()
 	{
-		using var reader = CsvDataReader.FromText("not-valid-base64!", new CsvReaderOptions { HasHeaderRow = false });
+		using var reader = CsvDataReader.FromText("not-valid-base64!", new CsvOptions { HasHeaderRow = false });
 		Assert.True(reader.Read());
 
 		Assert.Throws<InvalidCastException>(() => reader.GetBytes(0, 0, null, 0, 0));
@@ -231,7 +231,7 @@ public sealed class CsvDataReaderTests
 	[Fact]
 	public void GetChars_ReadsSubstringsIntoBuffer()
 	{
-		using var reader = CsvDataReader.FromText("HelloWorld", new CsvReaderOptions { HasHeaderRow = false });
+		using var reader = CsvDataReader.FromText("HelloWorld", new CsvOptions { HasHeaderRow = false });
 		Assert.True(reader.Read());
 
 		Assert.Equal(10, reader.GetChars(0, 0, null, 0, 0));
@@ -245,8 +245,8 @@ public sealed class CsvDataReaderTests
 	[Fact]
 	public void Options_ConflictingCharacters_ThrowsInvalidOperationException()
 	{
-		var sameDelimiter = new CsvReaderOptions { FieldSeparator = ',', TextDelimiter = ',' };
-		var noEscape = new CsvReaderOptions { DoubleUpDelimiters = false, EscapeCharacter = null };
+		var sameDelimiter = new CsvOptions { FieldSeparator = ',', TextDelimiter = ',' };
+		var noEscape = new CsvOptions { DoubleUpDelimiters = false, EscapeCharacter = null };
 
 		Assert.Throws<InvalidOperationException>(sameDelimiter.Validate);
 		Assert.Throws<InvalidOperationException>(noEscape.Validate);

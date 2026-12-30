@@ -8,7 +8,7 @@ using System.Text;
 using RobinHood70.CommonCode.Properties;
 
 /// <summary>Options class for CSV readers.</summary>
-public class CsvReaderOptions
+public class CsvOptions
 {
 	#region Public Properties
 
