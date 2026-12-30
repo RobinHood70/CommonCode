@@ -14,23 +14,12 @@ using RobinHood70.CommonCode.Properties;
 /// <remarks>This class is intended to read through a file in a forward-only fashion.</remarks>
 public class CsvDataReader : IDataReader
 {
-	#region Static Fields
-	private static readonly FileStreamOptions SequentialReadOptions = new()
-	{
-		Mode = FileMode.Open,
-		Access = FileAccess.Read,
-		Share = FileShare.Read,
-		Options = FileOptions.SequentialScan,
-		BufferSize = 64 * 1024
-	};
-	#endregion
-
 	#region Fields
 	private readonly StringBuilder fieldBuffer = new(); // Prevents constant re-allocation
 	private readonly List<string> header = [];
 	private readonly bool lfInNewLines;
 	private readonly Dictionary<string, int> nameMap;
-	private readonly StreamReader streamReader;
+	private readonly TextReader reader;
 	private List<string>? currentRow;
 	private bool disposed;
 	#endregion
@@ -40,48 +29,58 @@ public class CsvDataReader : IDataReader
 	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
 	/// <param name="fileName">The file to read.</param>
 	public CsvDataReader(string fileName)
-		: this(fileName, null)
+		: this(fileName, new CsvReaderOptions())
 	{
 	}
 
 	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
 	/// <param name="fileName">The file to read.</param>
-	/// <param name="options">The configuration options that control how the file is read.</param>
-	public CsvDataReader(string fileName, CsvReaderOptions? options)
+	/// <param name="options">The configuration options that control how the CSV is interpreted.</param>
+	public CsvDataReader(string fileName, CsvReaderOptions options)
+		: this(fileName, CreateFileReader(fileName, options), options)
 	{
-		ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-		options ??= new CsvReaderOptions();
+	}
+
+	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
+	/// <param name="stream">The <see cref="Stream"/> to read.</param>
+	public CsvDataReader(Stream stream)
+		: this(stream, new CsvReaderOptions())
+	{
+	}
+
+	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
+	/// <param name="stream">The <see cref="Stream"/> to read.</param>
+	/// <param name="options">The configuration options that control how the CSV is interpreted.</param>
+	public CsvDataReader(Stream stream, CsvReaderOptions options)
+		: this(string.Empty, CreateStreamReader(stream, options), options)
+	{
+	}
+
+	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
+	/// <param name="reader">The <see cref="TextReader"/> to read.</param>
+	public CsvDataReader(TextReader reader)
+		: this(string.Empty, reader, new CsvReaderOptions())
+	{
+	}
+
+	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
+	/// <param name="reader">The <see cref="TextReader"/> to read.</param>
+	/// <param name="options">The configuration options that control how the CSV is interpreted.</param>
+	public CsvDataReader(TextReader reader, CsvReaderOptions options)
+		: this(string.Empty, reader, options)
+	{
+	}
+
+	private CsvDataReader(string fileName, TextReader reader, CsvReaderOptions options)
+	{
+		ArgumentNullException.ThrowIfNull(reader);
+		ArgumentNullException.ThrowIfNull(options);
 		options.Validate();
 		this.FileName = fileName;
 		this.Options = options;
 		this.lfInNewLines = options.NewLines.Contains('\n');
 		this.nameMap = new Dictionary<string, int>(options.Comparer);
-		this.streamReader = new StreamReader(
-			path: this.FileName,
-			encoding: this.Options.Encoding,
-			detectEncodingFromByteOrderMarks: true,
-			options: SequentialReadOptions);
-		this.SetupReader();
-	}
-
-	/// <summary>Initializes a new instance of the <see cref="CsvDataReader"/> class.</summary>
-	/// <param name="stream">The <see cref="Stream"/> to read.</param>
-	/// <param name="options">The configuration options that control how the stream is read.</param>
-	public CsvDataReader(Stream stream, CsvReaderOptions? options)
-	{
-		ArgumentNullException.ThrowIfNull(stream);
-		options ??= new CsvReaderOptions();
-		options.Validate();
-		this.FileName = string.Empty;
-		this.Options = options;
-		this.lfInNewLines = options.NewLines.Contains('\n');
-		this.nameMap = new Dictionary<string, int>(options.Comparer);
-		this.streamReader = new StreamReader(
-			stream,
-			this.Options.Encoding,
-			detectEncodingFromByteOrderMarks: true,
-			bufferSize: -1,
-			leaveOpen: true);
+		this.reader = reader;
 		this.SetupReader();
 	}
 	#endregion
@@ -89,8 +88,8 @@ public class CsvDataReader : IDataReader
 	#region Public Properties
 
 	/// <summary>Gets the encoding found in the file after examining the byte order mark.</summary>
-	/// <remarks>Unlike <see cref="StreamReader"/>, this is checked eagerly and should always be accurate.</remarks>
-	public Encoding CurrentEncoding => this.streamReader.CurrentEncoding;
+	/// <remarks>If the underlying stream is a <see cref="StreamReader"/>, this is checked eagerly (unlike StreamReader itself) and should always be accurate. For any other stream type, it will return <see langword="null"/>.</remarks>
+	public Encoding? CurrentEncoding => this.reader is StreamReader sr ? sr.CurrentEncoding : null;
 
 	/// <summary>Gets the name of the file specified in the constructor. If this is an empty string, a <see cref="Stream"/> is being used.</summary>
 	public string FileName { get; }
@@ -140,6 +139,26 @@ public class CsvDataReader : IDataReader
 	public object this[int i] => this.GetValidRow()[i];
 	#endregion
 
+	#region Public Static Methods
+
+	/// <summary>Creates a new <see cref="CsvDataReader"/> using the provided text.</summary>
+	/// <param name="csv">The text to use.</param>
+	/// <returns>A new <see cref="CsvDataReader"/> to read through the text.</returns>
+	public static CsvDataReader FromText(string csv) => FromText(csv, new CsvReaderOptions());
+
+	/// <summary>Creates a new <see cref="CsvDataReader"/> using the provided text.</summary>
+	/// <param name="csv">The text to use.</param>
+	/// <param name="options">The CSV options.</param>
+	/// <returns>A new <see cref="CsvDataReader"/> to read through the text.</returns>
+	public static CsvDataReader FromText(string csv, CsvReaderOptions options)
+	{
+		ArgumentNullException.ThrowIfNull(csv);
+		ArgumentNullException.ThrowIfNull(options);
+		var sr = new StringReader(csv);
+		return new CsvDataReader(sr, options);
+	}
+	#endregion
+
 	#region Public Methods
 
 	/// <summary>Allows the caller to alter the header names or set them for convenience if <see cref="CsvReaderOptions.HasHeaderRow"/> is <see langword="false"/>.</summary>
@@ -180,7 +199,7 @@ public class CsvDataReader : IDataReader
 	/// <inheritdoc/>
 	public void Close()
 	{
-		this.streamReader.Close();
+		this.reader.Close();
 		this.currentRow = null;
 		this.IsClosed = true;
 	}
@@ -225,7 +244,13 @@ public class CsvDataReader : IDataReader
 	{
 		this.CheckClosed();
 		this.currentRow = this.ReadFields();
-		return this.currentRow is not null;
+		if (this.currentRow is null)
+		{
+			this.Close();
+			return false;
+		}
+
+		return true;
 	}
 	#endregion
 
@@ -438,7 +463,9 @@ public class CsvDataReader : IDataReader
 
 	#region IDisposable Methods
 
-	/// <inheritdoc/>
+	/// <summary>Releases all resources used by the current <see cref="CsvDataReader"/>. Note that this includes disposing of any streams passed in the constructor.</summary>
+	/// <remarks>Calling this method allows the resources to be released and suppresses finalization of the current
+	/// instance.</remarks>
 	public void Dispose()
 	{
 		this.Dispose(true);
@@ -448,21 +475,55 @@ public class CsvDataReader : IDataReader
 
 	#region Protected Virtual Methods
 
-	/// <summary>Disposes the backing StreamReader.</summary>
-	/// <param name="disposing">Indicates whether managed resources should be released.</param>
+	/// <summary>Releases resources used by the current <see cref="CsvDataReader"/>.</summary>
+	/// <param name="disposing"><see langword="true"/> to release both managed and unmanaged resources, including any streams passed in the constructor; <see langword="false"/> to release only unmanaged resources.</param>
 	protected virtual void Dispose(bool disposing)
 	{
 		if (!this.disposed)
 		{
 			if (disposing)
 			{
-				// External stream will still be left open here because leaveOpen was set to true in the constructor.
 				this.Close();
-				this.streamReader.Dispose();
+				this.reader.Dispose();
 			}
 
 			this.disposed = true;
 		}
+	}
+	#endregion
+
+	#region Private Static Methods
+	private static StreamReader CreateFileReader(string fileName, CsvReaderOptions options)
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+		ArgumentNullException.ThrowIfNull(options);
+		options.Validate();
+		var sequentialReadOptions = new FileStreamOptions()
+		{
+			Mode = FileMode.Open,
+			Access = FileAccess.Read,
+			Share = FileShare.Read,
+			Options = FileOptions.SequentialScan,
+			BufferSize = 64 * 1024
+		};
+
+		return new StreamReader(
+			path: fileName,
+			encoding: options.Encoding,
+			detectEncodingFromByteOrderMarks: true,
+			options: sequentialReadOptions);
+	}
+
+	private static StreamReader CreateStreamReader(Stream stream, CsvReaderOptions options)
+	{
+		ArgumentNullException.ThrowIfNull(stream);
+		ArgumentNullException.ThrowIfNull(options);
+		options.Validate();
+		return new StreamReader(
+			stream,
+			options.Encoding,
+			detectEncodingFromByteOrderMarks: true,
+			bufferSize: -1);
 	}
 	#endregion
 
@@ -501,7 +562,6 @@ public class CsvDataReader : IDataReader
 
 	private string ReadField(ref bool endOfLine)
 	{
-		var reader = this.streamReader;
 		var field = this.fieldBuffer;
 		field.Clear();
 		var insideDelims = false;
@@ -511,7 +571,7 @@ public class CsvDataReader : IDataReader
 
 		while (!endOfField)
 		{
-			var readVal = reader.Read();
+			var readVal = this.reader.Read();
 			if (readVal == -1)
 			{
 				endOfLine = true;
@@ -528,9 +588,9 @@ public class CsvDataReader : IDataReader
 				}
 				else
 				{
-					if (ch == '\r' && this.lfInNewLines && reader.Peek() == '\n')
+					if (ch == '\r' && this.lfInNewLines && this.reader.Peek() == '\n')
 					{
-						_ = reader.Read();
+						_ = this.reader.Read();
 					}
 
 					endOfField = true;
@@ -542,9 +602,9 @@ public class CsvDataReader : IDataReader
 				switch (ch)
 				{
 					case var _ when ch == this.Options.TextDelimiter:
-						if (insideDelims && this.Options.DoubleUpDelimiters && reader.Peek() == this.Options.TextDelimiter)
+						if (insideDelims && this.Options.DoubleUpDelimiters && this.reader.Peek() == this.Options.TextDelimiter)
 						{
-							_ = reader.Read();
+							_ = this.reader.Read();
 							field.Append(this.Options.TextDelimiter.Value);
 							protectedLength = field.Length;
 						}
@@ -570,7 +630,7 @@ public class CsvDataReader : IDataReader
 
 						break;
 					case var _ when ch == this.Options.EscapeCharacter:
-						var readByte = reader.Read();
+						var readByte = this.reader.Read();
 						outsideValue = readByte == -1;
 						field.Append(readByte == -1 ? ch : (char)readByte);
 						protectedLength = field.Length;
@@ -609,10 +669,8 @@ public class CsvDataReader : IDataReader
 
 	private List<string>? ReadFields()
 	{
-		var reader = this.streamReader;
-		if (reader.Peek() is var peek && peek == -1)
+		if (this.reader.Peek() is var peek && peek == -1)
 		{
-			this.Close();
 			return null;
 		}
 
@@ -620,10 +678,9 @@ public class CsvDataReader : IDataReader
 		while (ch == this.Options.CommentMarker || (this.Options.IgnoreBlankLines && this.Options.NewLines.Contains(ch)))
 		{
 			this.SkipLine();
-			peek = reader.Peek();
+			peek = this.reader.Peek();
 			if (peek == -1)
 			{
-				this.Close();
 				return null;
 			}
 
@@ -648,7 +705,7 @@ public class CsvDataReader : IDataReader
 		if (this.Options.SkipLines == 0 && !this.Options.HasHeaderRow)
 		{
 			// Reads from stream even if nothing else does it below so CurrentEncoding is always accurate.
-			_ = this.streamReader.Peek();
+			_ = this.reader.Peek();
 		}
 
 		for (var i = 0; i < this.Options.SkipLines; i++)
@@ -664,8 +721,7 @@ public class CsvDataReader : IDataReader
 
 	private void SkipLine()
 	{
-		var reader = this.streamReader;
-		var ch = reader.Read();
+		var ch = this.reader.Read();
 		if (ch == -1)
 		{
 			return;
@@ -676,15 +732,15 @@ public class CsvDataReader : IDataReader
 			if (this.Options.NewLines.Contains((char)ch))
 			{
 				// If either \n or \r are not in NewLines, this will fail, so it's safe to hard code those values.
-				if (ch == '\r' && this.lfInNewLines && reader.Peek() == '\n')
+				if (ch == '\r' && this.lfInNewLines && this.reader.Peek() == '\n')
 				{
-					_ = reader.Read();
+					_ = this.reader.Read();
 				}
 
 				return;
 			}
 
-			ch = reader.Read();
+			ch = this.reader.Read();
 		}
 	}
 	#endregion
